@@ -1,11 +1,12 @@
 import secrets
+from collections.abc import Callable
 from http.cookies import CookieError, SimpleCookie
 from threading import Lock
 from time import monotonic
 
 
 lifetime = 3600
-_sessions: dict[str, tuple[str, float]] = {}
+_sessions: dict[str, tuple[int, float]] = {}
 _lock = Lock()
 
 
@@ -17,29 +18,36 @@ def _token(header: str) -> str:
     return cookie.value if cookie else ""
 
 
-def start_session(name: str, previous_cookie: str) -> str:
+def start_session(
+    user_id: int, previous_cookie: str, commit: Callable[[], None], *, revoke_others: bool = False
+) -> str:
     token = secrets.token_urlsafe(32)
     previous = _token(previous_cookie)
     with _lock:
+        commit()
         now = monotonic()
         _sessions.pop(previous, None)
+        if revoke_others:
+            for key, (owner, _) in list(_sessions.items()):
+                if owner == user_id:
+                    del _sessions[key]
         while _sessions:
             oldest = next(iter(_sessions))
             if _sessions[oldest][1] > now:
                 break
             del _sessions[oldest]
-        _sessions[token] = (name, now + lifetime)
+        _sessions[token] = (user_id, now + lifetime)
     return f"session={token}; Path=/; Max-Age={lifetime}; HttpOnly; SameSite=Lax"
 
 
-def session_name(cookie: str) -> str | None:
+def session_user_id(cookie: str) -> int | None:
     token = _token(cookie)
     with _lock:
         entry = _sessions.get(token)
         if entry is None:
             return None
-        name, expires = entry
+        user_id, expires = entry
         if expires <= monotonic():
             del _sessions[token]
             return None
-        return name
+        return user_id

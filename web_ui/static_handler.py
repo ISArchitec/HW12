@@ -7,6 +7,7 @@ root = Path(__file__).parent
 api_port = int(os.getenv("API_PORT", "8000"))
 assets = {
     "/": ("index.html", "text/html"),
+    "/profile": ("index.html", "text/html"),
     "/index.html": ("index.html", "text/html"),
     "/styles.css": ("styles.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),

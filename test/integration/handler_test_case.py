@@ -1,6 +1,6 @@
 import json
 import unittest
-from contextlib import closing
+from contextlib import closing, nullcontext
 from functools import partial
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
@@ -16,7 +16,14 @@ class HandlerTestCase(unittest.TestCase):
         self.factory = Mock(spec=ScenarioFactory)
         self.scenario = Mock(spec=IScenario)
         self.factory.create.return_value = self.scenario
-        handler = partial(RequestHandler, factory=self.factory)
+        self.load_user_id = Mock(return_value=17)
+        self.load_user_name = Mock(return_value="Leia")
+        self.commit = Mock(return_value=None)
+        handler = partial(
+            RequestHandler, factory=self.factory,
+            transaction=lambda *, write: nullcontext(self.commit),
+            load_user_id=self.load_user_id, load_user_name=self.load_user_name,
+        )
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         thread = Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05})
         thread.start()

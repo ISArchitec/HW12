@@ -115,13 +115,25 @@ button span { position: absolute; right: 20px; font-size: 24px; }
   margin-top: 8px;
   font-size: 15px;
 }
-#switch-mode {
+#switch-mode, #cancel-edit {
   height: 44px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#session { font-size: 20px; overflow-wrap: anywhere; }
+#cancel-edit { margin: 4px auto 0; }
+#session { padding: 0 0 20px; font-size: 20px; overflow-wrap: anywhere; }
+#profile-actions button {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 54px;
+  height: auto;
+  padding: 10px 12px;
+  border: 1px solid #184845;
+  font-weight: 600;
+}
+#profile-actions button:hover { background: #e2eee4; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .feedback { min-height: 60px; font-size: 15px; }
 p { margin: 0; padding-top: 12px; }
 p:empty { display: none; }

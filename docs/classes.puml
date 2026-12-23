@@ -51,12 +51,17 @@ package Support {
 }
 package Account {
   class User #FF9696 {
-    +name: String {readOnly}
+    -name: String
+    -passwordHash: String?
     +id: Int {readOnly}
     -reviews: List<Review>
     -supportRequests: List<SupportRequest>
     -wishLists: List<WishList>
     +cart: Cart? {readOnly}
+    +getName(): String
+    +setName(name: String)
+    +getPasswordHash(): String?
+    +setPasswordHash(passwordHash: String)
     +getReviews(): IEnumerable<Review>
     +addReview(text: String, rating: Int, bookDescription: BookDescription): Bool
     +getSupportRequests(): IEnumerable<SupportRequest>
@@ -66,12 +71,17 @@ package Account {
     +remove()
   }
   class Seller {
-    +name: String {readOnly}
+    -name: String
+    -passwordHash: String?
     +id: Int {readOnly}
     -reviews: List<Review>
     -supportRequests: List<SupportRequest>
     -wishLists: List<WishList>
     +cart: Cart? {readOnly}
+    +getName(): String
+    +setName(name: String)
+    +getPasswordHash(): String?
+    +setPasswordHash(passwordHash: String)
     +getReviews(): IEnumerable<Review>
     +addReview(text: String, rating: Int, bookDescription: BookDescription): Bool
     +getSupportRequests(): IEnumerable<SupportRequest>
@@ -83,7 +93,8 @@ package Account {
   }
   Seller --|> User
   class ProfessionalReviewer {
-    +name: String {readOnly}
+    -name: String
+    -passwordHash: String?
     +id: Int {readOnly}
     -reviews: List<Review>
     -supportRequests: List<SupportRequest>
@@ -92,6 +103,10 @@ package Account {
     -professionalReviews: List<ProfessionalReview>
     +getProfessionalReviews(): IEnumerable<ProfessionalReview>
     +addProfessionalReview(text: String): Bool
+    +getName(): String
+    +setName(name: String)
+    +getPasswordHash(): String?
+    +setPasswordHash(passwordHash: String)
     +getReviews(): IEnumerable<Review>
     +addReview(text: String, rating: Int, bookDescription: BookDescription): Bool
     +getSupportRequests(): IEnumerable<SupportRequest>
@@ -104,6 +119,7 @@ package Account {
   interface IUserStorage {
     +createUser(name: String, passwordHash: String): User?
     +getUser(name: String, passwordHash: String): User?
+    +save(user: User)
   }
   IUserStorage ..> User
 }

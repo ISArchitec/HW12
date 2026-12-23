@@ -1,12 +1,15 @@
+import json
 import os
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler
-from threading import BoundedSemaphore
 
 from application import ScenarioFactory
-from web_service._sessions import session_name, start_session
+from web_service._sessions import session_user_id, start_session
 from web_service.credentials_request import CredentialsRequest
 from web_service.error_response import ErrorResponse
 from web_service.health_response import HealthResponse
+from web_service.profile_change_request import ProfileChangeRequest
 from web_service.registration_response import RegistrationResponse
 from web_service.session_response import SessionResponse
 
@@ -14,13 +17,24 @@ from web_service.session_response import SessionResponse
 ui_port = int(os.getenv("UI_PORT", "8080"))
 ui_origins = {f"http://{host}:{ui_port}" for host in ("127.0.0.1", "localhost")}
 max_body = 16 * 1024
-credential_slots = BoundedSemaphore(4)
+profile_commands = {
+    "/profile/name": ("change_name", "new_name"),
+    "/profile/password": ("change_password", "new_password"),
+}
 
 
 class RequestHandler(BaseHTTPRequestHandler):
     timeout = 10
 
-    def __init__(self, *args, factory: ScenarioFactory):
+    def __init__(
+        self, *args, factory: ScenarioFactory,
+        load_user_id: Callable[[str], int | None],
+        load_user_name: Callable[[int], str | None],
+        transaction: Callable[..., AbstractContextManager[Callable[[], None]]],
+    ):
+        self._load_user_id = load_user_id
+        self._load_user_name = load_user_name
+        self._transaction = transaction
         self._factory = factory
         super().__init__(*args)
 
@@ -65,13 +79,18 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path not in ("/register", "/login", "/session", "/health"):
+        if self.path not in ("/register", "/login", "/session", "/health", *profile_commands):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         self._respond(204)
 
     def do_GET(self):
         if self.path == "/session":
-            name = session_name(self.headers.get("Cookie", ""))
+            try:
+                with self._transaction(write=False):
+                    user_id = session_user_id(self.headers.get("Cookie", ""))
+                    name = self._load_user_name(user_id) if user_id is not None else None
+            except OSError:
+                return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
             if name is None:
                 return self._respond(401, ErrorResponse("Нет активного сеанса."))
             return self._respond(200, SessionResponse(name))
@@ -80,7 +99,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._respond(200, HealthResponse("ok"))
 
     def do_POST(self):
-        if self.path not in ("/register", "/login"):
+        if self.path not in ("/register", "/login", *profile_commands):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         origin = self.headers.get("Origin")
         if origin and origin not in ui_origins:
@@ -93,28 +112,78 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return self._respond(413, ErrorResponse("Слишком большой запрос."))
             if size <= 0:
                 raise ValueError
-            request = CredentialsRequest.from_json(self.rfile.read(size))
-            scenario = self._factory.create(self.path[1:], [request.name, request.password])
+            body = self.rfile.read(size)
         except ValueError:
-            return self._respond(400, ErrorResponse("Укажите имя и пароль."))
+            return self._respond(400, ErrorResponse("Некорректный запрос."))
 
         try:
-            with credential_slots:
-                scenario.run()
+            with self._transaction(write=True) as commit:
+                if self.path in profile_commands:
+                    code, response, cookie = self._change_profile(body, commit)
+                else:
+                    code, response, cookie = self._authenticate(body, commit)
         except UnicodeError:
             return self._respond(400, ErrorResponse("Некорректная строка."))
-        except PermissionError:
-            return self._respond(401, ErrorResponse("Неверное имя или пароль."))
-        except ValueError:
-            if self.path != "/register":
-                raise
+        except FileExistsError:
             return self._respond(409, ErrorResponse("Это имя уже занято."))
+        except PermissionError:
+            if self.path in profile_commands:
+                return self._respond(403, ErrorResponse("Неверный текущий пароль."))
+            return self._respond(401, ErrorResponse("Неверное имя или пароль."))
         except RuntimeError:
             return self._respond(503, ErrorResponse("Сервис временно недоступен."))
         except OSError:
             return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
-        if self.path == "/login":
-            name = request.name.strip()
-            cookie = start_session(name, self.headers.get("Cookie", ""))
-            return self._respond(200, SessionResponse(name), cookie=cookie)
-        self._respond(201, RegistrationResponse("Учётная запись создана."))
+        self._respond(code, response, cookie=cookie)
+
+    def _authenticate(self, body: bytes, commit: Callable[[], None]):
+        try:
+            request = CredentialsRequest.from_json(body)
+            scenario = self._factory.create(self.path[1:], [request.name, request.password])
+        except ValueError:
+            return 400, ErrorResponse("Укажите имя и пароль."), None
+
+        try:
+            scenario.run()
+        except UnicodeError:
+            raise
+        except ValueError:
+            if self.path != "/register":
+                raise
+            raise FileExistsError("Name already taken")
+        if self.path == "/register":
+            return 201, RegistrationResponse("Учётная запись создана."), None
+
+        name = request.name.strip()
+        user_id = self._load_user_id(name)
+        if user_id is None:
+            raise PermissionError("User not found")
+        cookie = start_session(user_id, self.headers.get("Cookie", ""), commit)
+        return 200, SessionResponse(name), cookie
+
+    def _change_profile(self, body: bytes, commit: Callable[[], None]):
+        previous = self.headers.get("Cookie", "")
+        user_id = session_user_id(previous)
+        if user_id is None:
+            return 401, ErrorResponse("Нет активного сеанса."), None
+        name = self._load_user_name(user_id)
+        if name is None:
+            return 401, ErrorResponse("Нет активного сеанса."), None
+        command, field_name = profile_commands[self.path]
+        try:
+            request = ProfileChangeRequest.from_json(body, field_name)
+            scenario = self._factory.create(command, [name, request.current_password, request.new_value])
+        except ValueError:
+            return 400, ErrorResponse("Заполните поля и укажите новое значение."), None
+
+        updated_name = request.new_value.strip() if command == "change_name" else name
+        updated_password = request.new_value if command == "change_password" else request.current_password
+        login = json.dumps({"name": updated_name, "password": updated_password}, ensure_ascii=False, separators=(",", ":"))
+        if len(login.encode("utf-8")) > max_body:
+            return 413, ErrorResponse("Имя и пароль слишком длинные для входа."), None
+
+        scenario.run()
+        cookie = None
+        if command == "change_password":
+            cookie = start_session(user_id, previous, commit, revoke_others=True)
+        return 200, SessionResponse(updated_name), cookie

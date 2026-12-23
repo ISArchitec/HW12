@@ -4,12 +4,12 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from account import User
 from account.sqlite_user_storage import SQLiteUserStorage
-from application import ScenarioFactory
 from test.integration.api_test_case import ApiTestCase, origin
+from web_service.bootstrap import build_scenario_factory
 
 
 class RegistrationTest(ApiTestCase):
@@ -98,14 +98,14 @@ class RegistrationTest(ApiTestCase):
 
     def test_scrypt_failure_raises_runtime_error_without_creating_user(self):
         with patch.dict(os.environ, DB_PATH=str(self.database)):
-            scenario = ScenarioFactory(SQLiteUserStorage(), Mock()).create("register", ["Финн", "book secret"])
+            scenario = build_scenario_factory().create("register", ["Финн", "book secret"])
             with patch("hashlib.scrypt", side_effect=ValueError), self.assertRaises(RuntimeError):
                 scenario.run()
         self.assertEqual(self.users(), [])
 
     def test_public_scenario_registers_without_returning_user(self):
         with patch.dict(os.environ, DB_PATH=str(self.database)):
-            scenario = ScenarioFactory(SQLiteUserStorage(), Mock()).create("register", ["Финн", "book secret"])
+            scenario = build_scenario_factory().create("register", ["Финн", "book secret"])
             self.assertIsNone(scenario.run())
         self.assertEqual([name for name, _ in self.users()], ["Финн"])
 
@@ -117,8 +117,56 @@ class SQLiteUserStorageTest(unittest.TestCase):
         ):
             storage = SQLiteUserStorage()
             user = storage.create_user("Лея", "hash-1")
-            self.assertEqual(user, User(name="Лея", id=1))
+            self.assertEqual((user.id, user.name, user.password_hash), (1, "Лея", "hash-1"))
             self.assertIsNone(storage.create_user("Лея", "hash-2"))
-            self.assertEqual(storage.get_user("Лея", "hash-1"), user)
+            self.assertEqual(storage.get_user("Лея", "hash-1").id, user.id)
             self.assertIsNone(storage.get_user("Лея", "hash-2"))
             self.assertIsNone(storage.get_user("Хан", "hash-1"))
+
+    def test_last_save_of_older_copy_overwrites_both_name_and_hash(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = SQLiteUserStorage()
+            user = storage.create_user("Лея", "hash-1")
+            older_copy = storage.get_user("Лея", "hash-1")
+            user.name = "Рей"
+            user.password_hash = "hash-2"
+            storage.save(user)
+            self.assertEqual(storage.get_user("Рей", "hash-2").id, user.id)
+            storage.save(older_copy)
+            self.assertEqual(storage.get_user("Лея", "hash-1").id, user.id)
+            self.assertIsNone(storage.get_user("Рей", "hash-2"))
+
+    def test_save_reconstructed_user_updates_existing_account_by_id(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = SQLiteUserStorage()
+            user = storage.create_user("Лея", "hash-1")
+            storage.save(User(id=user.id, name="Рей", password_hash="hash-2"))
+            self.assertEqual(storage.get_user("Рей", "hash-2").id, user.id)
+            self.assertIsNone(storage.get_user("Лея", "hash-1"))
+
+    def test_save_rejects_unknown_id_without_creating_account(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = SQLiteUserStorage()
+            with self.assertRaises(PermissionError):
+                storage.save(User(id=42, name="Рей", password_hash="hash-2"))
+            self.assertIsNone(storage.get_user("Рей", "hash-2"))
+
+    def test_repeated_save_uses_last_saved_name_and_hash(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = SQLiteUserStorage()
+            user = storage.create_user("Лея", "hash-1")
+            user.name = "Рей"
+            user.password_hash = "hash-2"
+            storage.save(user)
+            self.assertEqual(storage.get_user("Рей", "hash-2").id, user.id)
+            user.name = "Люк"
+            storage.save(user)
+            self.assertEqual(storage.get_user("Люк", "hash-2").id, user.id)

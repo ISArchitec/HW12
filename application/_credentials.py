@@ -1,5 +1,9 @@
 import hashlib
+import hmac
 import re
+from collections.abc import Callable
+
+from account import IUserStorage, User
 
 
 n, r, p = 2**15, 8, 3
@@ -16,6 +20,16 @@ def parse_credentials(parameters: list[str]) -> tuple[str, str]:
     return name.strip(), password
 
 
+def parse_change(parameters: list[str]) -> tuple[str, str, str]:
+    if len(parameters) != 3:
+        raise ValueError("Expected name, current password and new value")
+    name, password = parse_credentials(parameters[:2])
+    value = parameters[2]
+    if not value.strip():
+        raise ValueError("New value is required")
+    return name, password, value
+
+
 def hash_password(password: str, salt: bytes) -> str:
     encoded = password.encode()
     try:
@@ -25,3 +39,18 @@ def hash_password(password: str, salt: bytes) -> str:
     except (ValueError, MemoryError) as error:
         raise RuntimeError("Password hashing unavailable") from error
     return f"{hash_prefix}{salt.hex()}${digest.hex()}"
+
+
+def verify_credentials(
+    users: IUserStorage, load_password_hash: Callable[[str], str | None], name: str, password: str
+) -> User:
+    stored = load_password_hash(name)
+    match = hash_format.fullmatch(stored or "")
+    salt = bytes.fromhex(match[1]) if match else bytes(16)
+    candidate = hash_password(password, salt)
+    if not match or not hmac.compare_digest(candidate, stored):
+        raise PermissionError("Invalid credentials")
+    user = users.get_user(name, candidate)
+    if user is None:
+        raise PermissionError("Invalid credentials")
+    return user

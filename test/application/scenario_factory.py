@@ -3,6 +3,8 @@ from unittest.mock import Mock
 
 from account import IUserStorage
 from application import RegisterScenario, ScenarioFactory
+from application.change_name_scenario import ChangeNameScenario
+from application.change_password_scenario import ChangePasswordScenario
 from application.login_scenario import LoginScenario
 
 
@@ -20,6 +22,12 @@ class ScenarioFactoryTest(unittest.TestCase):
     def test_login_creates_scenario_without_loading_credentials(self):
         scenario = self.factory.create("login", ["Лея", "secret"])
         self.assertIsInstance(scenario, LoginScenario)
+        self.load_password_hash.assert_not_called()
+
+    def test_profile_commands_create_scenarios_without_loading_credentials(self):
+        for command, expected in (("change_name", ChangeNameScenario), ("change_password", ChangePasswordScenario)):
+            with self.subTest(command=command):
+                self.assertIsInstance(self.factory.create(command, ["Лея", "secret", "new"]), expected)
         self.load_password_hash.assert_not_called()
 
     def test_rejects_unknown_command(self):

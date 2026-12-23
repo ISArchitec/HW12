@@ -38,3 +38,36 @@ class SessionTest(HandlerTestCase):
         self.assertNotIn("Set-Cookie", headers)
         self.assertNotIn("Access-Control-Allow-Origin", headers)
         self.factory.create.assert_not_called()
+
+    def test_session_returns_503_when_user_lookup_fails(self):
+        cookie = self.start_session().OutputString(attrs=[])
+        self.load_user_name.side_effect = OSError
+        status, _, body = self.request("GET", "/session", Cookie=cookie)
+        self.assertEqual(status, 503)
+        self.assertTrue(body["error"])
+
+    def test_session_returns_401_when_user_no_longer_exists(self):
+        cookie = self.start_session().OutputString(attrs=[])
+        self.load_user_name.return_value = None
+        status, _, body = self.request("GET", "/session", Cookie=cookie)
+        self.assertEqual(status, 401)
+        self.assertTrue(body["error"])
+        self.load_user_name.assert_called_with(17)
+
+    def test_password_commit_failure_keeps_both_sessions_without_new_cookie(self):
+        first = self.start_session().OutputString(attrs=[])
+        second = self.start_session().OutputString(attrs=[])
+        self.commit.reset_mock()
+        self.commit.side_effect = OSError
+        status, headers, body = self.request(
+            "POST", "/profile/password",
+            b'{"current_password":"example","new_password":"updated"}', Cookie=first,
+        )
+        self.commit.assert_called_once_with()
+        self.assertEqual(status, 503)
+        self.assertTrue(body["error"])
+        self.assertNotIn("Set-Cookie", headers)
+        self.commit.side_effect = None
+        for cookie in (first, second):
+            status, _, body = self.request("GET", "/session", Cookie=cookie)
+            self.assertEqual((status, body), (200, {"name": "Leia"}))

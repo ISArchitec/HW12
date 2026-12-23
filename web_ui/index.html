@@ -60,7 +60,7 @@
   <main>
     <section class="account">
       <h1>Регистрация</h1>
-      <form id="register" method="post">
+      <form id="register" method="post" hidden>
         <label for="name">Имя пользователя</label>
         <input id="name" name="name" autocomplete="username" required>
         <label for="password">Пароль</label>
@@ -80,8 +80,30 @@
           <button type="button" id="switch-mode">Войти</button>
         </div>
       </form>
-      <div class="feedback" aria-live="polite">
+      <section id="profile" hidden>
         <p id="session"></p>
+        <div id="profile-actions">
+          <button type="button" id="change-name">Сменить имя пользователя</button>
+          <button type="button" id="change-password">Задать новый пароль</button>
+        </div>
+        <form id="edit-profile" method="post" hidden>
+          <fieldset id="rename" disabled hidden>
+            <label for="new-name">Новое имя пользователя</label>
+            <input id="new-name" name="new_name" autocomplete="username" required>
+          </fieldset>
+          <label for="current-password">Текущий пароль</label>
+          <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
+          <fieldset id="reset-password" disabled hidden>
+            <label for="new-password">Новый пароль</label>
+            <input id="new-password" name="new_password" type="password" autocomplete="new-password" required>
+            <label for="confirm-password">Повторите новый пароль</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" required>
+          </fieldset>
+          <button type="submit" id="save-profile">Сохранить</button>
+          <button type="button" id="cancel-edit">Отмена</button>
+        </form>
+      </section>
+      <div class="feedback" aria-live="polite">
         <p id="message"></p>
         <p id="connection"></p>
       </div>

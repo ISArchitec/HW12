@@ -1,7 +1,33 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
-@dataclass(frozen=True)
+@dataclass(init=False)
 class User:
-    name: str
-    id: int
+    _name: str
+    _id: int
+    _password_hash: str | None = field(repr=False, compare=False)
+
+    def __init__(self, name: str, id: int, password_hash: str | None = None):
+        self._id = id
+        self._name = name
+        self._password_hash = password_hash
+
+    @property
+    def id(self) -> int:
+        return self._id
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @name.setter
+    def name(self, value: str) -> None:
+        self._name = value
+
+    @property
+    def password_hash(self) -> str | None:
+        return self._password_hash
+
+    @password_hash.setter
+    def password_hash(self, value: str) -> None:
+        self._password_hash = value

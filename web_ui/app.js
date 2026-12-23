@@ -1,5 +1,7 @@
 /**
  * @typedef {{name: string, password: string}} CredentialsRequest
+ * @typedef {{current_password: string, new_name: string}} RenameRequest
+ * @typedef {{current_password: string, new_password: string}} PasswordRequest
  * @typedef {{message: string}} RegistrationResponse
  * @typedef {{name: string}} SessionResponse
  * @typedef {{error: string}} ErrorResponse
@@ -20,6 +22,19 @@ const message = document.querySelector("#message");
 const session = document.querySelector("#session");
 const heading = document.querySelector("h1");
 const switchMode = document.querySelector("#switch-mode");
+
+const onProfile = location.pathname === "/profile";
+const profile = document.querySelector("#profile");
+const profileActions = document.querySelector("#profile-actions");
+const editForm = document.querySelector("#edit-profile");
+const rename = document.querySelector("#rename");
+const resetPassword = document.querySelector("#reset-password");
+const currentPassword = document.querySelector("#current-password");
+const newName = document.querySelector("#new-name");
+const newPassword = document.querySelector("#new-password");
+const confirmation = document.querySelector("#confirm-password");
+const save = document.querySelector("#save-profile");
+const cancel = document.querySelector("#cancel-edit");
 
 let login = false;
 let online = true;
@@ -55,14 +70,27 @@ switchMode.addEventListener("click", () => {
 });
 
 function showSession(name) {
-  if (!form.hidden) {
-    form.reset();
-    form.hidden = true;
-    message.textContent = "";
-    setHeading("Добро пожаловать!");
+  if (!onProfile) {
+    location.replace("/profile");
+    return;
   }
+  profile.hidden = false;
   session.textContent = "Вы вошли как " + name;
 }
+
+function editProfile(field) {
+  editForm.reset();
+  message.textContent = "";
+  profileActions.hidden = Boolean(field);
+  editForm.hidden = !field;
+  rename.hidden = rename.disabled = field !== "name";
+  resetPassword.hidden = resetPassword.disabled = field !== "password";
+  if (field) (field === "name" ? newName : currentPassword).focus();
+}
+
+document.querySelector("#change-name").addEventListener("click", () => editProfile("name"));
+document.querySelector("#change-password").addEventListener("click", () => editProfile("password"));
+cancel.addEventListener("click", () => editProfile(null));
 
 function updateConnection(available) {
   if (online === available) return;
@@ -74,7 +102,7 @@ function updateConnection(available) {
 }
 
 async function checkConnection() {
-  if (submit.disabled) return;
+  if (submit.disabled || save.disabled) return;
   const signal = AbortSignal.timeout(3000);
   sessionCheck = signal;
   try {
@@ -87,13 +115,7 @@ async function checkConnection() {
     if (response.ok && typeof data.name === "string") {
       showSession(data.name);
     } else if (response.status === 401) {
-      if (form.hidden) {
-        form.hidden = false;
-        session.textContent = "";
-        setMode(true);
-        message.classList.add("error");
-        message.textContent = "Сеанс завершён. Войдите снова.";
-      }
+      if (onProfile) location.replace("/?login=expired");
     } else {
       updateConnection(false);
       return;
@@ -104,27 +126,19 @@ async function checkConnection() {
   }
 }
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (submit.disabled || form.hidden) return;
-
-  const name = username.value.trim();
+function showError(text, input) {
   message.classList.add("error");
-  if (!name || !password.value.trim()) {
-    message.textContent = name ? "Введите пароль." : "Введите имя пользователя.";
-    (name ? password : username).focus();
-    return;
-  }
+  message.textContent = text;
+  input?.focus();
+}
 
-  submit.disabled = true;
-  switchMode.disabled = true;
+async function post(path, request, buttons) {
+  for (const button of buttons) button.disabled = true;
   sessionCheck = null;
   message.textContent = "";
   if (online) connection.textContent = "";
   try {
-    /** @type {CredentialsRequest} */
-    const request = { name, password: password.value };
-    const response = await fetch(new URL(login ? "/login" : "/register", api), {
+    const response = await fetch(new URL(path, api), {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -134,23 +148,74 @@ form.addEventListener("submit", async (event) => {
     /** @type {RegistrationResponse | SessionResponse | ErrorResponse} */
     const result = await response.json();
     updateConnection(true);
-    if (login && response.status === 200 && typeof result.name === "string") {
-      showSession(result.name);
-    } else if (!login && response.status === 201 && "message" in result) {
-      message.classList.remove("error");
-      message.textContent = result.message || "Аккаунт создан.";
-      form.reset();
-      setPasswordVisible(false);
-    } else {
-      message.textContent = result.error || "Не удалось выполнить запрос.";
+    if (response.status === 401 && onProfile) {
+      location.replace("/?login=expired");
+      return;
     }
+    if (!response.ok) {
+      showError(result.error || "Не удалось выполнить запрос.");
+      return;
+    }
+    message.classList.remove("error");
+    return result;
   } catch {
     updateConnection(false);
   } finally {
-    submit.disabled = false;
-    switchMode.disabled = false;
+    for (const button of buttons) button.disabled = false;
+  }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (submit.disabled || form.hidden) return;
+  const name = username.value.trim();
+  if (!name) return showError("Введите имя пользователя.", username);
+  if (!password.value.trim()) return showError("Введите пароль.", password);
+
+  /** @type {CredentialsRequest} */
+  const request = { name, password: password.value };
+  const result = await post(login ? "/login" : "/register", request, [submit, switchMode]);
+  if (!result) return;
+  if (login) {
+    showSession(result.name);
+  } else {
+    message.textContent = result.message;
+    form.reset();
+    setPasswordVisible(false);
   }
 });
+
+editForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (save.disabled || editForm.hidden || profile.hidden) return;
+  const changingName = !rename.disabled;
+  if (changingName && !newName.value.trim()) return showError("Введите новое имя.", newName);
+  if (!currentPassword.value.trim()) return showError("Введите текущий пароль.", currentPassword);
+  if (!changingName) {
+    if (!newPassword.value.trim()) return showError("Введите новый пароль.", newPassword);
+    if (newPassword.value !== confirmation.value) return showError("Пароли не совпадают.", confirmation);
+  }
+  /** @type {RenameRequest | PasswordRequest} */
+  const request = changingName
+    ? { current_password: currentPassword.value, new_name: newName.value.trim() }
+    : { current_password: currentPassword.value, new_password: newPassword.value };
+  const result = await post(changingName ? "/profile/name" : "/profile/password", request, [save, cancel]);
+  if (!result) return;
+  showSession(result.name);
+  editProfile(null);
+  message.textContent = changingName ? "Имя пользователя изменено." : "Пароль изменён.";
+});
+
+if (onProfile) {
+  setHeading("Мой профиль");
+} else {
+  form.hidden = false;
+  if (new URLSearchParams(location.search).get("login") === "expired") {
+    setMode(true);
+    showError("Сеанс завершён. Войдите снова.");
+    history.replaceState(null, "", "/");
+  }
+}
 
 checkConnection();
 setInterval(checkConnection, 5000);
