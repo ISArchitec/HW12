@@ -20,7 +20,7 @@ class HandlerTestCase(unittest.TestCase):
         self.load_user_name = Mock(return_value="Leia")
         self.commit = Mock(return_value=None)
         handler = partial(
-            RequestHandler, factory=self.factory,
+            RequestHandler, factory_builder=lambda subscriber: self.factory,
             transaction=lambda *, write: nullcontext(self.commit),
             load_user_id=self.load_user_id, load_user_name=self.load_user_name,
         )

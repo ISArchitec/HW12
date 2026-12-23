@@ -3,17 +3,23 @@ from collections.abc import Callable
 from account import IUserStorage
 from application.change_name_scenario import ChangeNameScenario
 from application.change_password_scenario import ChangePasswordScenario
+from application.i_application_subscriber import IApplicationSubscriber
 from application.i_scenario import IScenario
 from application.login_scenario import LoginScenario
 from application.register_scenario import RegisterScenario
 from application.remove_user_scenario import RemoveUserScenario
+from application.search_books_scenario import SearchBooksScenario
+from book import IBookStorage
 
 
 class ScenarioFactory:
     def __init__(
         self, users: IUserStorage, load_password_hash: Callable[[str], str | None],
+        books: IBookStorage, subscriber: IApplicationSubscriber,
     ):
         self._users = users
+        self._books = books
+        self._subscriber = subscriber
         self._load_password_hash = load_password_hash
 
     def create(self, command_name: str, parameters: list[str]) -> IScenario:
@@ -28,5 +34,7 @@ class ScenarioFactory:
                 return ChangePasswordScenario(self._users, parameters, self._load_password_hash)
             case "remove_user":
                 return RemoveUserScenario(self._users, parameters, self._load_password_hash)
+            case "search_books":
+                return SearchBooksScenario(self._books, parameters, self._subscriber)
             case _:
                 raise ValueError("Unknown command")

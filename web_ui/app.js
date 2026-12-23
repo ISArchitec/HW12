@@ -4,6 +4,8 @@
  * @typedef {{current_password: string, new_password: string}} PasswordRequest
  * @typedef {{message: string}} RegistrationResponse
  * @typedef {{name: string}} SessionResponse
+ * @typedef {{id: number, title: string|null, author: string|null, category: string|null}} Book
+ * @typedef {{books: Book[]}} SearchResponse
  * @typedef {{error: string}} ErrorResponse
  */
 
@@ -37,6 +39,15 @@ const newPassword = document.querySelector("#new-password");
 const confirmation = document.querySelector("#confirm-password");
 const save = document.querySelector("#save-profile");
 const cancel = document.querySelector("#cancel-edit");
+
+const findBook = document.querySelector("#find-book");
+const searchForm = document.querySelector("#book-search");
+const query = document.querySelector("#book-query");
+const searchBooks = document.querySelector("#search-books");
+const backToProfile = document.querySelector("#back-to-profile");
+const results = document.querySelector("#book-results");
+const options = document.querySelector("#book-options");
+const bookOption = document.querySelector("#book-option");
 
 let login = false;
 let online = true;
@@ -101,6 +112,49 @@ logout.addEventListener("click", async () => {
 });
 cancel.addEventListener("click", () => editProfile(null));
 
+function toggleSearch(open) {
+  setHeading(open ? "Найти книгу" : "Мой профиль");
+  profileActions.hidden = open;
+  searchForm.hidden = !open;
+  searchForm.reset();
+  clearResults();
+  (open ? query : findBook).focus();
+}
+
+function clearResults() {
+  results.hidden = true;
+  options.replaceChildren();
+  message.textContent = "";
+}
+
+findBook.addEventListener("click", () => toggleSearch(true));
+backToProfile.addEventListener("click", () => toggleSearch(false));
+query.addEventListener("input", clearResults);
+
+searchForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (searchBooks.disabled || searchForm.hidden || profile.hidden) return;
+  clearResults();
+  const name = query.value.trim();
+  if (!name) return showError("Введите слово для поиска.", query);
+
+  const result = await post("/books/search", { name }, [query, searchBooks, backToProfile]);
+  if (!result) return;
+  if (!result.books.length) {
+    message.textContent = "Книги не найдены. Попробуйте другой запрос.";
+    return;
+  }
+  for (const book of result.books) {
+    const option = bookOption.content.cloneNode(true);
+    option.querySelector("input").value = book.id;
+    option.querySelector("strong").textContent = book.title || "Без названия";
+    option.querySelector("small").textContent = [book.author, book.category, "№ " + book.id]
+      .filter(Boolean).join(" · ");
+    options.append(option);
+  }
+  results.hidden = false;
+});
+
 function updateConnection(available) {
   if (online === available) return;
   online = available;
@@ -111,7 +165,7 @@ function updateConnection(available) {
 }
 
 async function checkConnection() {
-  if (submit.disabled || save.disabled || logout.disabled) return;
+  if (submit.disabled || save.disabled || logout.disabled || searchBooks.disabled) return;
   const signal = AbortSignal.timeout(3000);
   sessionCheck = signal;
   try {
@@ -154,7 +208,7 @@ async function post(path, request, buttons) {
       body: JSON.stringify(request),
       signal: AbortSignal.timeout(10000),
     });
-    /** @type {RegistrationResponse | SessionResponse | ErrorResponse} */
+    /** @type {RegistrationResponse | SessionResponse | SearchResponse | ErrorResponse} */
     const result = await response.json();
     updateConnection(true);
     if (response.status === 401 && onProfile) {

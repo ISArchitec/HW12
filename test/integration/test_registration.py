@@ -9,7 +9,13 @@ from unittest.mock import patch
 from account import User
 from account.sqlite_user_storage import SQLiteUserStorage
 from test.integration.api_test_case import ApiTestCase, origin
-from web_service.bootstrap import build_scenario_factory
+from web_service.application_subscriber import ApplicationSubscriber
+from web_service.bootstrap import scenario_factory_builder
+
+
+def build_scenario_factory():
+    factory = scenario_factory_builder()
+    return factory(ApplicationSubscriber())
 
 
 class RegistrationTest(ApiTestCase):

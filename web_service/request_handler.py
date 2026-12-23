@@ -4,8 +4,11 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler
 
-from application import ScenarioFactory
+from application import IApplicationSubscriber, ScenarioFactory
+from web_service.application_subscriber import ApplicationSubscriber
 from web_service._sessions import end_session, end_sessions, session_user_id, start_session
+from web_service.book_search_request import BookSearchRequest
+from web_service.book_search_response import BookSearchResponse
 from web_service.credentials_request import CredentialsRequest
 from web_service.error_response import ErrorResponse
 from web_service.health_response import HealthResponse
@@ -28,7 +31,7 @@ class RequestHandler(BaseHTTPRequestHandler):
     timeout = 10
 
     def __init__(
-        self, *args, factory: ScenarioFactory,
+        self, *args, factory_builder: Callable[[IApplicationSubscriber], ScenarioFactory],
         load_user_id: Callable[[str], int | None],
         load_user_name: Callable[[int], str | None],
         transaction: Callable[..., AbstractContextManager[Callable[[], None]]],
@@ -36,7 +39,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._load_user_id = load_user_id
         self._load_user_name = load_user_name
         self._transaction = transaction
-        self._factory = factory
+        self._subscriber = ApplicationSubscriber()
+        self._factory = factory_builder(self._subscriber)
         super().__init__(*args)
 
     def handle_one_request(self):
@@ -54,7 +58,7 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _respond(
         self,
         code: int,
-        payload: RegistrationResponse | SessionResponse | ErrorResponse | HealthResponse | None = None,
+        payload: BookSearchResponse | RegistrationResponse | SessionResponse | ErrorResponse | HealthResponse | None = None,
         *,
         cookie: str | None = None,
     ):
@@ -80,7 +84,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path not in ("/register", "/login", "/logout", "/session", "/health", *profile_commands):
+        if self.path not in ("/register", "/login", "/logout", "/books/search", "/session", "/health", *profile_commands):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         self._respond(204)
 
@@ -101,7 +105,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._respond(200, HealthResponse("ok"))
 
     def do_POST(self):
-        if self.path not in ("/register", "/login", "/logout", *profile_commands):
+        if self.path not in ("/register", "/login", "/logout", "/books/search", *profile_commands):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         origin = self.headers.get("Origin")
         if origin and origin not in ui_origins:
@@ -124,8 +128,10 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._respond(400, ErrorResponse("Некорректный запрос."))
 
         try:
-            with self._transaction(write=True) as commit:
-                if self.path in profile_commands:
+            with self._transaction(write=self.path != "/books/search") as commit:
+                if self.path == "/books/search":
+                    code, response, cookie = self._search_books(body)
+                elif self.path in profile_commands:
                     code, response, cookie = self._change_profile(body, commit)
                 else:
                     code, response, cookie = self._authenticate(body, commit)
@@ -144,6 +150,19 @@ class RequestHandler(BaseHTTPRequestHandler):
         except OSError:
             return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
         self._respond(code, response, cookie=cookie)
+
+    def _search_books(self, body: bytes):
+        user_id = session_user_id(self.headers.get("Cookie", ""))
+        if user_id is None or self._load_user_name(user_id) is None:
+            return 401, ErrorResponse("Нет активного сеанса."), None
+        try:
+            request = BookSearchRequest.from_json(body)
+            scenario = self._factory.create("search_books", [request.name])
+        except ValueError:
+            return 400, ErrorResponse("Введите поисковый запрос."), None
+
+        scenario.run()
+        return 200, self._subscriber.book_search_response, None
 
     def _authenticate(self, body: bytes, commit: Callable[[], None]):
         try:

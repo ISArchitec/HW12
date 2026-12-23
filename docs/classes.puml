@@ -31,6 +31,10 @@ package Application {
   interface IScenario {
     +run()
   }
+  interface IApplicationSubscriber {
+    +onBooksFound(books: IEnumerable<BookDescription>)
+  }
+  ScenarioFactory ..> IApplicationSubscriber
   ScenarioFactory ..> IScenario
 }
 package Support {

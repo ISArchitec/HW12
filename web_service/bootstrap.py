@@ -2,17 +2,18 @@ from functools import partial
 
 from account.sqlite_user_storage import SQLiteUserStorage, _load_password_hash, _load_user_id, _load_user_name, _transaction
 from application import ScenarioFactory
+from book.sqlite_book_storage import SQLiteBookStorage
 from web_service.request_handler import RequestHandler
 
 
-def build_scenario_factory() -> ScenarioFactory:
-    return ScenarioFactory(SQLiteUserStorage(), _load_password_hash)
+def scenario_factory_builder() -> partial[ScenarioFactory]:
+    return partial(ScenarioFactory, SQLiteUserStorage(), _load_password_hash, SQLiteBookStorage())
 
 
 def build_request_handler() -> partial[RequestHandler]:
     return partial(
         RequestHandler,
-        factory=build_scenario_factory(),
+        factory_builder=scenario_factory_builder(),
         load_user_id=_load_user_id,
         load_user_name=_load_user_name,
         transaction=_transaction,
