@@ -9,7 +9,7 @@ class RegisterScenario(IScenario):
     def __init__(self, users: IUserStorage, parameters: list[str]):
         if len(parameters) != 2:
             raise ValueError("Expected name and password")
-        if value.strip() for value in parameters):
+        if not all(value.strip() for value in parameters):
             raise ValueError("Name and password are required")
         name, password = parameters
         self._users = users
