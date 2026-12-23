@@ -1,0 +1,404 @@
+@startuml
+left to right direction
+allow_mixing
+skinparam componentBorderColor #24766F
+skinparam componentBackgroundColor #E1F4EE
+skinparam dpi 165
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 15
+skinparam defaultFontColor #17334A
+skinparam ArrowColor #47647B
+skinparam packageBorderColor #6B8498
+skinparam packageBackgroundColor #F7FAFC
+skinparam classBorderColor #24766F
+skinparam classBackgroundColor #E1F4EE
+skinparam classAttributeIconSize 0
+skinparam cloudBorderColor #997133
+skinparam cloudBackgroundColor #FFF4DC
+skinparam nodesep 32
+skinparam ranksep 48
+hide circle
+show interface circle
+hide empty members
+
+package WebUI #FF9696 {}
+package WebService #FF9696 {}
+package Application {
+  class ScenarioFactory {
+    +create(commandName: String, parameters: List<String>): IScenario
+  }
+  interface IScenario {
+    +run()
+  }
+  ScenarioFactory ..> IScenario
+}
+package Support {
+  class SupportRequest {
+    +id: Int {readOnly}
+    +text: String? {readOnly}
+    +userId: Int? {readOnly}
+    -answer: String?
+    +getAnswer(): String?
+    +setAnswer(answer: String)
+  }
+  interface ISupportRequestStorage {
+    +getSupportRequest(id: Int): SupportRequest
+    +getSupportRequests(): IEnumerable<SupportRequest>
+    +save(request: SupportRequest)
+  }
+  SupportRequest ..> ISupportRequestStorage : loads missing fields\non demand
+}
+package Account {
+  class User #FF9696 {
+    +name: String {readOnly}
+    +id: Int {readOnly}
+    -reviews: List<Review>
+    -supportRequests: List<SupportRequest>
+    -wishLists: List<WishList>
+    +cart: Cart? {readOnly}
+    +getReviews(): IEnumerable<Review>
+    +addReview(text: String, rating: Int, bookDescription: BookDescription): Bool
+    +getSupportRequests(): IEnumerable<SupportRequest>
+    +addSupportRequest(text: String): Bool
+    +getWishLists(): IEnumerable<WishList>
+    +createWishList(wishList: WishList): Bool
+    +remove()
+  }
+  class Seller {
+    +name: String {readOnly}
+    +id: Int {readOnly}
+    -reviews: List<Review>
+    -supportRequests: List<SupportRequest>
+    -wishLists: List<WishList>
+    +cart: Cart? {readOnly}
+    +getReviews(): IEnumerable<Review>
+    +addReview(text: String, rating: Int, bookDescription: BookDescription): Bool
+    +getSupportRequests(): IEnumerable<SupportRequest>
+    +addSupportRequest(text: String): Bool
+    +getWishLists(): IEnumerable<WishList>
+    +createWishList(wishList: WishList): Bool
+    +remove()
+    +createCatalogWithName(name: String): Catalog
+  }
+  Seller --|> User
+  class ProfessionalReviewer {
+    +name: String {readOnly}
+    +id: Int {readOnly}
+    -reviews: List<Review>
+    -supportRequests: List<SupportRequest>
+    -wishLists: List<WishList>
+    +cart: Cart? {readOnly}
+    -professionalReviews: List<ProfessionalReview>
+    +getProfessionalReviews(): IEnumerable<ProfessionalReview>
+    +addProfessionalReview(text: String): Bool
+    +getReviews(): IEnumerable<Review>
+    +addReview(text: String, rating: Int, bookDescription: BookDescription): Bool
+    +getSupportRequests(): IEnumerable<SupportRequest>
+    +addSupportRequest(text: String): Bool
+    +getWishLists(): IEnumerable<WishList>
+    +createWishList(wishList: WishList): Bool
+    +remove()
+  }
+  ProfessionalReviewer --|> User
+  interface IUserStorage {
+    +createUser(name: String, passwordHash: String): User?
+    +getUser(name: String, passwordHash: String): User?
+  }
+  IUserStorage ..> User
+}
+package "Catalog" as CatalogPackage {
+  class Catalog {
+    +id: Int {readOnly}
+    +userId: Int {readOnly}
+    +name: String {readOnly}
+    -books: List<BookDescription>
+    +getBooks(): IEnumerable<BookDescription>
+    +addBook(title: String, author: String, category: String, coverFileName: String)
+  }
+  interface ICatalogStorage {
+    +getCatalog(name: String): Catalog
+    +save(catalog: Catalog)
+  }
+  ICatalogStorage ..> Catalog
+}
+package "Book" as BookPackage {
+  class BookDescription #FF9696 {
+    +id: Int {readOnly}
+    +sellerId: Int {readOnly}
+    +title: String? {readOnly}
+    +author: String? {readOnly}
+    +category: String? {readOnly}
+    +coverFileName: String? {readOnly}
+    +catalogId: Int? {readOnly}
+    +actualOfferId: Int? {readOnly}
+    -reviews: List<Review>
+    -professionalReviews: List<ProfessionalReview>
+    +getReviews(): IEnumerable<Review>
+    +getProfessionalReviews(): IEnumerable<ProfessionalReview>
+    +addOffer(price: Decimal)
+    +addBook(inventoryNumber: String)
+  }
+  interface IBookStorage {
+    +getBookDescription(id: Int): BookDescription
+    +find(name: String): IEnumerable<BookDescription>
+    +save(book: BookDescription)
+  }
+  class WishList {
+    -bookDescriptions: List<BookDescription>
+    +name: String {readOnly}
+    +userId: Int? {readOnly}
+    +getBooks(): IEnumerable<BookDescription>
+    +addBookDescription(book: BookDescription)
+    +removeBookDescription(book: BookDescription)
+    +remove()
+  }
+  interface IWishListStorage {
+    +getWishList(userId: Int, name: String): WishList
+    +find(userId: Int, name: String): IEnumerable<WishList>
+    +save(wishList: WishList)
+  }
+  class Review {
+    +id: Int {readOnly}
+    +text: String? {readOnly}
+    +rating: Int? {readOnly} {1 <= rating <= 5}
+    +userId: Int? {readOnly}
+    -moderationStatus: ModerationStatus?
+    +getModerationStatus(): ModerationStatus?
+    +decline(reason: String)
+    +accept()
+  }
+  class ModerationStatus <<union>> {
+    New
+    Accepted
+    {field} Declined(reason: String)
+  }
+  interface IReviewStorage {
+    +getReview(id: Int): Review
+    +getReviewsFor(moderatorId: Int): IEnumerable<Review>
+    +save(review: Review)
+  }
+  class ProfessionalReview {
+    +id: Int {readOnly}
+    +text: String? {readOnly}
+    +userId: Int? {readOnly}
+  }
+  interface IProfessionalReviewStorage {
+    +getProfessionalReview(id: Int): ProfessionalReview
+    +save(review: ProfessionalReview) {create or update by id: ProfessionalReviewer only}
+  }
+  ProfessionalReview ..> IProfessionalReviewStorage : loads missing fields\non demand
+  WishList ..> BookDescription
+  WishList ..> IWishListStorage : loads missing fields\non demand
+  BookDescription ..> Review
+  BookDescription ..> ProfessionalReview
+  Review ..> ModerationStatus
+  Review ..> IReviewStorage : loads missing fields\non demand
+  BookDescription ..> IBookStorage : loads missing fields\non demand
+}
+package "Order" as OrderPackage {
+  class Book #FF9696 {
+    +inventoryNumber: String {readOnly}
+    +bookDescription: BookDescription {readOnly}
+  }
+  interface IBooksStorage {
+    +getBook(inventoryNumber: String): Book?
+    +getAvailableBooks(description: BookDescription): IEnumerable<Book>
+    +save(book: Book)
+  }
+  class Return {
+    -books: List<Book>
+    +date: DateTime {readOnly}
+    +totalAmount: Decimal {readOnly}
+    +getBooks(): IEnumerable<Book>
+  }
+  class Offer #FF9696 {
+    +id: Int {readOnly}
+    +bookDescription: BookDescription? {readOnly}
+    +price: Decimal? {readOnly}
+    +isActual: Bool? {readOnly}
+    -amount: Int
+    +getAmount(): Int
+    +setAmount(amount: Int)
+  }
+  interface IOfferStorage {
+    +getOffer(id: Int): Offer
+    +find(name: String): IEnumerable<Offer>
+    +promoteOffers(): IEnumerable<Offer>
+    +save(offer: Offer)
+  }
+  class Cart {
+    -items: List<OrderItem>
+    +userId: Int {readOnly}
+    +getItems(): IEnumerable<OrderItem>
+    +getPrice(): Decimal
+    +addOffer(offer: Offer, quantity: Int)
+    +removeOffer(offer: Offer)
+    +createOrder(): Order {nonempty cart, copy items and offers}
+    +remove()
+  }
+  class Order #FF9696 {
+    +id: Int {readOnly}
+    -items: List<OrderItem>
+    +userId: Int {readOnly}
+    +orderDate: DateTime {readOnly}
+    +getItems(): IEnumerable<OrderItem>
+    +getPrice(): Decimal
+    +cancel(): Bool {before shipment}
+    +return(inventoryNumbers: IEnumerable<String>): Return?
+  }
+  class OrderItem {
+    +offer: Offer {readOnly}
+    +quantity: Int {readOnly} {quantity >= 1}
+    +getPrice(): Decimal
+  }
+  interface ICartStorage {
+    +getCart(userId: Int): Cart?
+    +save(cart: Cart)
+  }
+  interface IOrderStorage {
+    +getOrder(id: Int): Order?
+    +save(order: Order)
+  }
+  IBooksStorage ..> Book
+  Order "1" --> "*" Return
+  Return "*" --> "1..*" Book
+  Offer ..> IOfferStorage : loads missing fields\non demand
+  Cart "0..1" *--> "*" OrderItem
+  Order "0..1" *--> "1..*" OrderItem
+  Cart ..> Order : creates
+  Order ..> IOrderStorage : loads missing fields\non demand
+  OrderItem ..> Offer
+  Cart ..> ICartStorage : loads missing fields\non demand
+}
+package "Payment" as PaymentPackage {
+  class Payment {
+    +id: Int {readOnly}
+    +date: DateTime {readOnly}
+    +amount: Decimal {readOnly}
+    +paymentMethod: IPaymentMethod {readOnly}
+  }
+  interface IPaymentStorage {
+    +getPayment(id: Int): Payment?
+    +getReport(from: DateTime, to: DateTime): String
+    +save(payment: Payment)
+  }
+  interface IPaymentMethod {
+    +getName(): String
+    +getForm(): dict
+    +pay(form: dict, amount: Decimal): Payment?
+  }
+  class PaymentFactory {
+    +getPaymentMethod(name: String): IPaymentMethod
+  }
+  PaymentFactory ..> IPaymentMethod
+  IPaymentMethod ..> Payment : creates
+  Payment ..> IPaymentMethod
+  IPaymentStorage ..> Payment
+}
+package "Delivery" as DeliveryPackage {
+  class Warehouse {
+    +id: Int {readOnly}
+    +address: String {readOnly}
+  }
+  interface IWarehouseStorage {
+    +getWarehouse(id: Int): Warehouse?
+    +getWarehouseFor(book: Book): Warehouse?
+    +save(warehouse: Warehouse)
+  }
+  class Distributor {
+    +distribute(order: Order, address: String): IEnumerable<Delivery>
+  }
+  class Delivery #FF9696 {
+    +id: Int {readOnly}
+    +order: Order {readOnly}
+    +warehouse: Warehouse {readOnly}
+    +address: String {readOnly}
+    -books: List<Book>
+    -status: DeliveryStatus
+    +getBooks(): IEnumerable<Book>
+    +getStatus(): DeliveryStatus
+    +check(): Bool {New -> Checked}
+    +acceptByDelivery(): Bool {Checked -> Sent}
+    +deliver(): Bool {Sent -> Delivered}
+    +loss(): Bool {Sent -> Lost}
+    +acceptByUser(): Bool {Delivered -> Accepted}
+  }
+  enum DeliveryStatus {
+    New
+    Checked
+    Sent
+    Lost
+    Delivered
+    Accepted
+  }
+  interface IDeliveryStorage {
+    +getDelivery(id: Int): Delivery?
+    +getNewOrders(): IEnumerable<Order>
+    +save(delivery: Delivery)
+  }
+  class ReturnDelivery {
+    +id: Int {readOnly}
+    +order: Order {readOnly}
+    +bookReturn: Return {readOnly}
+    +destination: Warehouse {readOnly}
+  }
+  interface IReturnDeliveryStorage {
+    +getReturnDelivery(id: Int): ReturnDelivery?
+    +save(delivery: ReturnDelivery)
+  }
+  IWarehouseStorage ..> Warehouse
+  Distributor ..> Delivery : creates one per warehouse
+  Delivery "*" --> "1" Warehouse : ships from
+  Delivery ..> DeliveryStatus
+  IDeliveryStorage ..> Delivery
+  ReturnDelivery "*" --> "1" Warehouse : returned to
+  IReturnDeliveryStorage ..> ReturnDelivery
+}
+package XMLSerializer {
+  class CatalogXMLSerializer {
+    +serialize(catalog: Catalog): String
+    +serializeOffers(offers: IEnumerable<Offer>): String
+  }
+  class BookDescriptionXMLSerializer {
+    +serialize(book: BookDescription): String
+  }
+  class OfferXMLSerializer {
+    +serialize(offer: Offer): String
+  }
+  CatalogXMLSerializer ..> OfferXMLSerializer
+  OfferXMLSerializer ..> BookDescriptionXMLSerializer
+}
+cloud PaymentSystem
+cloud DeliverySystem
+
+WebUI ..> WebService
+WebService ..> IScenario : run()
+DeliverySystem ..> IScenario : run()
+Application ..> IOfferStorage : promoteOffers()\ngetOffer()
+Application ..> CatalogXMLSerializer : serializeOffers()
+Order "1" - "*" Payment
+Seller ..> Catalog
+Order "1" <-- "*" Delivery
+Order "1" <-- "*" ReturnDelivery
+Delivery "*" --> "1..*" Book
+Book "*" -- "0..1" Warehouse : stored at
+Return "1" <-- "0..1" ReturnDelivery
+User ..> SupportRequest
+User ..> WishList
+BookDescription "1" <-- "*" Book
+Catalog ..> BookDescription
+IBooksStorage ..> BookDescription
+Offer ..> BookDescription
+ProfessionalReviewer ..> ProfessionalReview
+User ..> Review
+User ..> BookDescription
+User ..> Cart
+PaymentPackage ..> PaymentSystem
+Application ..> DeliveryPackage
+
+Account -[hidden]-> BookPackage
+BookPackage -[hidden]-> OrderPackage
+OrderPackage -[hidden]-> DeliveryPackage
+DeliveryPackage -[hidden]-> PaymentPackage
+@enduml

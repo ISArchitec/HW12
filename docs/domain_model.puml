@@ -1,0 +1,122 @@
+@startuml
+skinparam dpi 260
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 15
+skinparam defaultFontColor #17334A
+skinparam ArrowColor #47647B
+skinparam classBorderColor #24766F
+skinparam classBackgroundColor #F7FAFC
+skinparam classHeaderBackgroundColor #E1F4EE
+skinparam nodesep 76
+skinparam ranksep 84
+hide circle
+hide empty members
+
+class User {
+  Name
+}
+class Review {
+  {field} Rating (1–5)
+  Text
+  Moderation status
+}
+class ProfessionalReviewer {
+  Name
+}
+class ProfessionalReview {
+  Text
+}
+class Wishlist
+class BookDescription {
+  Title
+  Author
+  Category
+}
+class Book {
+  Inventory number
+}
+class Cart
+class Order {
+  Order date
+}
+class OrderItem {
+  Quantity
+}
+class Offer {
+  Price
+}
+class Seller {
+  Name
+}
+class BookCatalog
+class Warehouse {
+  Address
+}
+class Payment {
+  Date
+  Amount
+  Payment method
+}
+class Delivery {
+  Address
+  Status: DeliveryStatus
+}
+enum DeliveryStatus <<enumeration>> {
+  New
+  Checked
+  Sent
+  Lost
+  Delivered
+  Accepted
+}
+class ReturnDelivery
+class Return {
+  Date
+  Total amount
+}
+class SupportRequest {
+  Text
+  Answer
+}
+
+User <|--- Seller
+User <|-- ProfessionalReviewer
+User "1" -- "*" Review
+ProfessionalReviewer "1" -- "*" ProfessionalReview
+User "1" -- "*" Wishlist
+Review "*" -- "1" BookDescription
+ProfessionalReview "*" -- "1" BookDescription
+Wishlist "*" -- "*" BookDescription
+BookDescription "1" -- "*" Offer
+BookDescription "1" -- "*" Book
+BookDescription -[hidden]> Seller
+Seller "1" - "*" BookCatalog
+Seller "1" -- "*" Offer
+BookCatalog "1" -- "*" Offer
+User "1" ----- "*" Order
+User "1" --- "0..1" Cart
+Cart "0..1" *-- "*" OrderItem
+Order "0..1" *- "1..*" OrderItem
+note bottom of OrderItem
+  Each item belongs to exactly one cart or one order.
+  Only items in an order can be shipped.
+end note
+OrderItem -[hidden]> Book
+Offer "1" -- "*" OrderItem
+OrderItem "*" -- "*" Warehouse : ships from
+Book "*" -- "0..1" Warehouse : stored at
+Order "1" -- "*" Return
+Return "*" -- "1..*" Book
+Return "*" - "1" Warehouse : returned to
+Order "1" -- "*" Payment
+Order "1" -- "*" Delivery
+Order "1" -- "*" ReturnDelivery
+Delivery ..> DeliveryStatus
+Delivery "*" -- "1" Warehouse : ships from
+Delivery "*" -- "1..*" Book
+Return "1" -- "0..1" ReturnDelivery
+ReturnDelivery "*" -- "1" Warehouse : delivered to
+note bottom of ReturnDelivery : Same order and destination warehouse as the return.
+User "1" - "*" SupportRequest
+@enduml

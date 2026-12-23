@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="api-url" content="http://127.0.0.1:8000">
+  <title>Регистрация · Переплёт</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 44" width="46" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+        <path d="M24 13Q16 6 3 6V33Q16 33 24 40Q32 33 45 33V6Q32 6 24 13V40M10 1Q18 2 24 7Q30 2 38 1"/>
+      </svg>
+      <div>Переплёт<span>Книжный магазин</span></div>
+    </div>
+
+    <svg class="art" viewBox="0 0 520 450" aria-hidden="true">
+      <ellipse cx="261" cy="394" rx="226" ry="15" fill="#103737"/>
+      <circle cx="266" cy="210" r="167" fill="#28605a"/>
+      <g fill="#ffc76d">
+        <path id="star" d="M82 75q1 19 14 20q-13 1-14 20q-1-19-14-20q13-1 14-20"/>
+        <use href="#star" x="326" y="24"/>
+        <use href="#star" x="104" y="-55"/>
+        <use href="#star" x="-29" y="134"/>
+        <circle cx="142" cy="96" r="3"/>
+        <circle cx="389" cy="57" r="4"/>
+        <circle cx="475" cy="208" r="3"/>
+        <circle cx="454" cy="149" r="3"/>
+        <circle cx="288" cy="22" r="3"/>
+      </g>
+      <g stroke="#103737" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path fill="#f3ae51" d="M410 394H99a34 34 0 0 1 0-68H410Z"/>
+        <path fill="#ffe8bb" d="M410 337H310q-22 22 0 46H410q-12-22 0-46Z"/>
+        <path fill="#d86641" d="M121 326h301a29 29 0 0 0 0-58H121Z"/>
+        <path fill="#ffefc9" d="M121 278h91q15 19 0 38h-91q12-19 0-38Z"/>
+        <path fill="#77b5a0" d="M391 268H122a31 31 0 0 1 0-62H391Z"/>
+        <path fill="#ffe8bb" d="M391 216h-81q-15 21 0 42h81q-11-21 0-42Z"/>
+        <path d="M109 327v65m12-65v65m133-65v65m11-65v65m-126-182v55m129-55v55" fill="none"/>
+        <path d="M333 350h63m-87 15h65m-57-136h46m-25 13h42m-243 49h52m-30 12h51" stroke="#d7ae79" stroke-width="2"/>
+        <path fill="#bc4e32" d="M344 367v48l14-10l13 10v-48Z"/>
+        <path fill="#ffefc9" stroke="none" d="M307 283l13 14l-13 14l-14-14Z"/>
+        <path d="M250 297h29m55 0h44M169 238h69" stroke="#ffefc9"/>
+        <path fill="#ed8946" d="M172 193Q146 116 238 95Q355 65 397 159Q409 189 386 206H186Z"/>
+        <path d="M299 97q-2 12-10 21m32-14q-1 14-8 22m30-13q0 12-6 21" stroke="#a7492c" stroke-width="10"/>
+        <path fill="#ed8946" d="M327 172q-14 24 10 34h65q19 1 18 27l-1 28q2 20 24 16q17-4 14-39q0-61-65-57"/>
+        <path d="M427 198l-11 13m26 5l-16 7m22 13l-21 1m21 19l-20-2" stroke="#a7492c" stroke-width="8"/>
+        <path fill="#ed8946" d="M117 147l4-60l48 32q22-4 39 2l38-39l10 59q24 68-72 65q-100-3-67-59Z"/>
+        <path fill="#af472d" stroke="none" d="M128 138l1-32l26 19Zm95-11l17-25l6 34Z"/>
+        <path d="M180 125l2 15m15-14l-2 9" stroke="#a7492c" stroke-width="7"/>
+        <path fill="none" d="M143 158q10 12 22 1m40 0q11 11 22-2m-99 18l-37-4m37 12l-33 9m148-17l35-6m-35 14l32 5"/>
+        <path fill="#103737" d="M181 171h10l-5 5Z"/>
+        <path fill="#ffe8bb" d="M240 206q-3-23 22-21q20 2 22 21ZM143 206q-2-16 18-16q18 0 20 16Z"/>
+      </g>
+    </svg>
+  </header>
+
+  <main>
+    <form id="register" method="post">
+      <h1>Регистрация</h1>
+      <label for="name">Имя пользователя</label>
+      <input id="name" name="name" autocomplete="username" required>
+      <label for="password">Пароль</label>
+      <div class="password">
+        <input id="password" name="password" type="password" autocomplete="new-password" required>
+        <button id="reveal" type="button" aria-label="Показать пароль">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/>
+            <circle cx="12" cy="12" r="3"/>
+            <path class="slash" d="M3 3L21 21"/>
+          </svg>
+        </button>
+      </div>
+      <button type="submit">Создать аккаунт <span aria-hidden="true">→</span></button>
+      <div class="feedback" aria-live="polite">
+        <p id="message"></p>
+        <p id="connection"></p>
+      </div>
+    </form>
+  </main>
+</body>
+</html>
