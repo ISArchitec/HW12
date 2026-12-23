@@ -1,8 +1,6 @@
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from account.i_user_storage import IUserStorage
+import account
 
 
 @dataclass(init=False)
@@ -10,10 +8,10 @@ class User:
     _name: str
     _id: int
     _password_hash: str | None = field(repr=False, compare=False)
-    _storage: "IUserStorage | None" = field(repr=False, compare=False)
+    _storage: "account.IUserStorage | None" = field(repr=False, compare=False)
 
     def __init__(
-        self, name: str, id: int, password_hash: str | None = None, *, storage: "IUserStorage | None" = None
+        self, name: str, id: int, password_hash: str | None = None, *, storage: "account.IUserStorage | None" = None
     ):
         self._storage = storage
         self._id = id
