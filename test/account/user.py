@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import Mock
 
-from account import User
+from account import IUserStorage, User
 
 
 class UserTest(unittest.TestCase):
@@ -17,3 +18,9 @@ class UserTest(unittest.TestCase):
         user.name = "Рей"
         user.password_hash = "new"
         self.assertEqual((user.id, user.name, user.password_hash), (17, "Рей", "new"))
+
+    def test_remove_delegates_to_storage(self):
+        storage = Mock(spec=IUserStorage)
+        user = User(name="Лея", id=17, storage=storage)
+        user.remove()
+        storage.remove.assert_called_once_with(user)

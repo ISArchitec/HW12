@@ -9,16 +9,19 @@ class SQLiteUserStorage(IUserStorage):
 
     def create_user(self, name: str, password_hash: str) -> User | None:
         record = database.insert_user(database.UserCredentials(name, password_hash))
-        return User(name=record.name, id=record.id, password_hash=password_hash) if record else None
+        return User(name=record.name, id=record.id, password_hash=password_hash, storage=self) if record else None
 
     def get_user(self, name: str, password_hash: str) -> User | None:
         record = database.find_user(database.UserCredentials(name, password_hash))
-        return User(name=record.name, id=record.id, password_hash=password_hash) if record else None
+        return User(name=record.name, id=record.id, password_hash=password_hash, storage=self) if record else None
 
     def save(self, user: User) -> None:
         if user.password_hash is None:
             raise PermissionError("Missing credentials")
         database.save_user(user.id, database.UserCredentials(user.name, user.password_hash))
+
+    def remove(self, user: User) -> None:
+        database.remove_user(user.id, user.password_hash)
 
 
 _transaction = database.transaction

@@ -41,6 +41,7 @@ python3 -m web_service
 
 - `POST /register` создаёт учётную запись и возвращает 201 с полем `message`.
 - `POST /login` возвращает 200 с полем `name` и устанавливает cookie `session` с атрибутами `HttpOnly` и `SameSite=Lax`. Повторный вход заменяет текущий сеанс.
+- `POST /profile/remove` удаляет текущую учётную запись после проверки поля `current_password`, завершает все её сеансы и возвращает 200 с полем `message`. В профиле нажмите «Удалить учётную запись», введите пароль и подтвердите удаление.
 - `POST /profile/name` принимает JSON с полями `current_password` и `new_name`.
 - `POST /profile/password` принимает JSON с полями `current_password` и `new_password`.
 - Обе операции изменения профиля определяют пользователя по серверному сеансу и возвращают 200 с полем `name`. Новую cookie `session` сервер выдаёт только при смене пароля.

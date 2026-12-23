@@ -29,6 +29,7 @@ const profileActions = document.querySelector("#profile-actions");
 const editForm = document.querySelector("#edit-profile");
 const rename = document.querySelector("#rename");
 const resetPassword = document.querySelector("#reset-password");
+const removeWarning = document.querySelector("#remove-warning");
 const currentPassword = document.querySelector("#current-password");
 const newName = document.querySelector("#new-name");
 const newPassword = document.querySelector("#new-password");
@@ -85,11 +86,14 @@ function editProfile(field) {
   editForm.hidden = !field;
   rename.hidden = rename.disabled = field !== "name";
   resetPassword.hidden = resetPassword.disabled = field !== "password";
+  removeWarning.hidden = field !== "remove";
+  save.textContent = field === "remove" ? "Удалить учётную запись" : "Сохранить";
   if (field) (field === "name" ? newName : currentPassword).focus();
 }
 
 document.querySelector("#change-name").addEventListener("click", () => editProfile("name"));
 document.querySelector("#change-password").addEventListener("click", () => editProfile("password"));
+document.querySelector("#remove-account").addEventListener("click", () => editProfile("remove"));
 cancel.addEventListener("click", () => editProfile(null));
 
 function updateConnection(available) {
@@ -191,6 +195,11 @@ editForm.addEventListener("submit", async (event) => {
   const changingName = !rename.disabled;
   if (changingName && !newName.value.trim()) return showError("Введите новое имя.", newName);
   if (!currentPassword.value.trim()) return showError("Введите текущий пароль.", currentPassword);
+  if (!removeWarning.hidden) {
+    const result = await post("/profile/remove", { current_password: currentPassword.value }, [save, cancel]);
+    if (result) location.replace("/");
+    return;
+  }
   if (!changingName) {
     if (!newPassword.value.trim()) return showError("Введите новый пароль.", newPassword);
     if (newPassword.value !== confirmation.value) return showError("Пароли не совпадают.", confirmation);

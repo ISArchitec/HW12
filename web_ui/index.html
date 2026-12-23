@@ -85,12 +85,14 @@
         <div id="profile-actions">
           <button type="button" id="change-name">Сменить имя пользователя</button>
           <button type="button" id="change-password">Задать новый пароль</button>
+          <button type="button" id="remove-account">Удалить учётную запись</button>
         </div>
         <form id="edit-profile" method="post" hidden>
           <fieldset id="rename" disabled hidden>
             <label for="new-name">Новое имя пользователя</label>
             <input id="new-name" name="new_name" autocomplete="username" required>
           </fieldset>
+          <p id="remove-warning" role="alert" hidden>После удаления восстановить учётную запись будет невозможно.</p>
           <label for="current-password">Текущий пароль</label>
           <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
           <fieldset id="reset-password" disabled hidden>

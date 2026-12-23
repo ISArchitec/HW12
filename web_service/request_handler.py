@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler
 
 from application import ScenarioFactory
-from web_service._sessions import session_user_id, start_session
+from web_service._sessions import end_sessions, session_user_id, start_session
 from web_service.credentials_request import CredentialsRequest
 from web_service.error_response import ErrorResponse
 from web_service.health_response import HealthResponse
@@ -18,6 +18,7 @@ ui_port = int(os.getenv("UI_PORT", "8080"))
 ui_origins = {f"http://{host}:{ui_port}" for host in ("127.0.0.1", "localhost")}
 max_body = 16 * 1024
 profile_commands = {
+    "/profile/remove": ("remove_user", None),
     "/profile/name": ("change_name", "new_name"),
     "/profile/password": ("change_password", "new_password"),
 }
@@ -85,13 +86,14 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/session":
+            cookie = self.headers.get("Cookie", "")
             try:
                 with self._transaction(write=False):
-                    user_id = session_user_id(self.headers.get("Cookie", ""))
+                    user_id = session_user_id(cookie)
                     name = self._load_user_name(user_id) if user_id is not None else None
             except OSError:
                 return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
-            if name is None:
+            if name is None or session_user_id(cookie) != user_id:
                 return self._respond(401, ErrorResponse("Нет активного сеанса."))
             return self._respond(200, SessionResponse(name))
         if self.path != "/health":
@@ -172,9 +174,16 @@ class RequestHandler(BaseHTTPRequestHandler):
         command, field_name = profile_commands[self.path]
         try:
             request = ProfileChangeRequest.from_json(body, field_name)
-            scenario = self._factory.create(command, [name, request.current_password, request.new_value])
+            parameters = [name, request.current_password]
+            if field_name is not None:
+                parameters.append(request.new_value)
+            scenario = self._factory.create(command, parameters)
         except ValueError:
-            return 400, ErrorResponse("Заполните поля и укажите новое значение."), None
+            return 400, ErrorResponse("Проверьте заполнение полей."), None
+
+        if command == "remove_user":
+            scenario.run()
+            return 200, RegistrationResponse("Учётная запись удалена."), end_sessions(user_id, commit)
 
         updated_name = request.new_value.strip() if command == "change_name" else name
         updated_password = request.new_value if command == "change_password" else request.current_password

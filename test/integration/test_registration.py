@@ -170,3 +170,15 @@ class SQLiteUserStorageTest(unittest.TestCase):
             user.name = "Люк"
             storage.save(user)
             self.assertEqual(storage.get_user("Люк", "hash-2").id, user.id)
+
+    def test_removed_user_cannot_delete_new_account_with_same_name(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = SQLiteUserStorage()
+            old_user = storage.create_user("Лея", "hash-1")
+            old_user.remove()
+            new_user = storage.create_user("Лея", "hash-2")
+            with self.assertRaises(PermissionError):
+                old_user.remove()
+            self.assertEqual(storage.get_user("Лея", "hash-2").id, new_user.id)

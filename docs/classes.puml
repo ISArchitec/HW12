@@ -120,6 +120,7 @@ package Account {
     +createUser(name: String, passwordHash: String): User?
     +getUser(name: String, passwordHash: String): User?
     +save(user: User)
+    +remove(user: User)
   }
   IUserStorage ..> User
 }

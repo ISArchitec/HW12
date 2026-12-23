@@ -102,3 +102,10 @@ def read_user_name(user_id: int) -> str | None:
     with _connection() as db:
         row = db.execute("SELECT name FROM users WHERE id = ?", (user_id,)).fetchone()
     return row[0] if row else None
+
+
+def remove_user(user_id: int, password_hash: str | None) -> None:
+    with _connection() as db:
+        result = db.execute("DELETE FROM users WHERE id = ? AND password_hash = ?", (user_id, password_hash))
+        if result.rowcount != 1:
+            raise PermissionError("User not found")

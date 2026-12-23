@@ -165,3 +165,42 @@ class ProfileTest(ApiTestCase):
         self.assertTrue(body["error"])
         self.assertNotIn("Set-Cookie", headers)
         self.assertEqual(self.login(name, "old")[0], 200)
+
+    def remove_profile(self, cookie, payload):
+        return self.request(
+            "POST", "/profile/remove", json.dumps(payload).encode(),
+            Cookie=cookie, **{"Content-Type": "application/json"},
+        )
+
+    def test_removal_revokes_only_deleted_users_sessions_even_after_registration(self):
+        self.register("Хан", "old")
+        self.register("Лея", "old")
+        other = self.sign_in("Хан")
+        first, second = self.sign_in(), self.sign_in()
+        status, headers, body = self.remove_profile(first, {"current_password": "old"})
+        self.assertEqual(status, 200)
+        self.assertEqual(set(body), {"message"})
+        self.assertTrue(body["message"])
+        cleared = SimpleCookie(headers["Set-Cookie"])["session"]
+        self.assertEqual(cleared["max-age"], "0")
+        self.assertEqual(cleared["path"], "/")
+        self.assertEqual(self.login("Лея", "old")[0], 401)
+        self.assertEqual(self.register("Лея", "new")[0], 201)
+        self.assertEqual(self.login("Лея", "new")[0], 200)
+        for cookie in (first, second):
+            self.assertEqual(self.request("GET", "/session", Cookie=cookie)[0], 401)
+        self.assertEqual(self.request("GET", "/session", Cookie=other)[2], {"name": "Хан"})
+        self.assertEqual(self.login("Хан", "old")[0], 200)
+
+    def test_removal_requires_session_and_only_current_password(self):
+        self.register("Лея", "old")
+        cookie = self.sign_in()
+        before = self.users()
+        self.assertEqual(self.post({"current_password": "old"}, path="/profile/remove")[0], 401)
+        self.assertEqual(self.remove_profile(cookie, {"current_password": "wrong"})[0], 403)
+        for payload in ({}, {"current_password": " "}, {"current_password": 1},
+                        {"current_password": "old", "name": "Хан"}):
+            with self.subTest(payload=payload):
+                self.assertEqual(self.remove_profile(cookie, payload)[0], 400)
+        self.assertEqual(self.users(), before)
+        self.assertEqual(self.request("GET", "/session", Cookie=cookie)[0], 200)

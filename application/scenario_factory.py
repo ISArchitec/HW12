@@ -6,6 +6,7 @@ from application.change_password_scenario import ChangePasswordScenario
 from application.i_scenario import IScenario
 from application.login_scenario import LoginScenario
 from application.register_scenario import RegisterScenario
+from application.remove_user_scenario import RemoveUserScenario
 
 
 class ScenarioFactory:
@@ -25,5 +26,7 @@ class ScenarioFactory:
                 return ChangeNameScenario(self._users, parameters, self._load_password_hash)
             case "change_password":
                 return ChangePasswordScenario(self._users, parameters, self._load_password_hash)
+            case "remove_user":
+                return RemoveUserScenario(self._users, parameters, self._load_password_hash)
             case _:
                 raise ValueError("Unknown command")
