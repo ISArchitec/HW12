@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler
 
 from application import ScenarioFactory
-from web_service._sessions import end_sessions, session_user_id, start_session
+from web_service._sessions import end_session, end_sessions, session_user_id, start_session
 from web_service.credentials_request import CredentialsRequest
 from web_service.error_response import ErrorResponse
 from web_service.health_response import HealthResponse
@@ -80,7 +80,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path not in ("/register", "/login", "/session", "/health", *profile_commands):
+        if self.path not in ("/register", "/login", "/logout", "/session", "/health", *profile_commands):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         self._respond(204)
 
@@ -101,7 +101,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._respond(200, HealthResponse("ok"))
 
     def do_POST(self):
-        if self.path not in ("/register", "/login", *profile_commands):
+        if self.path not in ("/register", "/login", "/logout", *profile_commands):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         origin = self.headers.get("Origin")
         if origin and origin not in ui_origins:
@@ -115,7 +115,12 @@ class RequestHandler(BaseHTTPRequestHandler):
             if size <= 0:
                 raise ValueError
             body = self.rfile.read(size)
-        except ValueError:
+            if self.path == "/logout":
+                if json.loads(body.decode("utf-8")) != {}:
+                    raise ValueError
+                cookie = end_session(self.headers.get("Cookie", ""))
+                return self._respond(200, RegistrationResponse("Вы вышли из системы."), cookie=cookie)
+        except (ValueError, RecursionError):
             return self._respond(400, ErrorResponse("Некорректный запрос."))
 
         try:
@@ -130,6 +135,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._respond(409, ErrorResponse("Это имя уже занято."))
         except PermissionError:
             if self.path in profile_commands:
+                if session_user_id(self.headers.get("Cookie", "")) is None:
+                    return self._respond(401, ErrorResponse("Нет активного сеанса."))
                 return self._respond(403, ErrorResponse("Неверный текущий пароль."))
             return self._respond(401, ErrorResponse("Неверное имя или пароль."))
         except RuntimeError:

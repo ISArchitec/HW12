@@ -6,6 +6,7 @@ from time import monotonic
 
 
 lifetime = 3600
+expired_cookie = "session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
 _sessions: dict[str, tuple[int, float]] = {}
 _lock = Lock()
 
@@ -24,6 +25,8 @@ def start_session(
     token = secrets.token_urlsafe(32)
     previous = _token(previous_cookie)
     with _lock:
+        if revoke_others and _active_user_id(previous) != user_id:
+            raise PermissionError("Session expired")
         commit()
         now = monotonic()
         _sessions.pop(previous, None)
@@ -44,21 +47,32 @@ def _revoke_sessions(user_id: int) -> None:
             del _sessions[key]
 
 
+def end_session(cookie: str) -> str:
+    token = _token(cookie)
+    with _lock:
+        _sessions.pop(token, None)
+    return expired_cookie
+
+
 def end_sessions(user_id: int, commit: Callable[[], None]) -> str:
     with _lock:
         commit()
         _revoke_sessions(user_id)
-    return "session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+    return expired_cookie
+
+
+def _active_user_id(token: str) -> int | None:
+    entry = _sessions.get(token)
+    if entry is None:
+        return None
+    user_id, expires = entry
+    if expires <= monotonic():
+        del _sessions[token]
+        return None
+    return user_id
 
 
 def session_user_id(cookie: str) -> int | None:
     token = _token(cookie)
     with _lock:
-        entry = _sessions.get(token)
-        if entry is None:
-            return None
-        user_id, expires = entry
-        if expires <= monotonic():
-            del _sessions[token]
-            return None
-        return user_id
+        return _active_user_id(token)

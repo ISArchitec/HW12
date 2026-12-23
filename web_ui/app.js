@@ -26,6 +26,7 @@ const switchMode = document.querySelector("#switch-mode");
 const onProfile = location.pathname === "/profile";
 const profile = document.querySelector("#profile");
 const profileActions = document.querySelector("#profile-actions");
+const logout = document.querySelector("#logout");
 const editForm = document.querySelector("#edit-profile");
 const rename = document.querySelector("#rename");
 const resetPassword = document.querySelector("#reset-password");
@@ -94,6 +95,10 @@ function editProfile(field) {
 document.querySelector("#change-name").addEventListener("click", () => editProfile("name"));
 document.querySelector("#change-password").addEventListener("click", () => editProfile("password"));
 document.querySelector("#remove-account").addEventListener("click", () => editProfile("remove"));
+logout.addEventListener("click", async () => {
+  const result = await post("/logout", {}, profileActions.querySelectorAll("button"));
+  if (result) location.replace("/?login=logout");
+});
 cancel.addEventListener("click", () => editProfile(null));
 
 function updateConnection(available) {
@@ -106,7 +111,7 @@ function updateConnection(available) {
 }
 
 async function checkConnection() {
-  if (submit.disabled || save.disabled) return;
+  if (submit.disabled || save.disabled || logout.disabled) return;
   const signal = AbortSignal.timeout(3000);
   sessionCheck = signal;
   try {
@@ -219,9 +224,10 @@ if (onProfile) {
   setHeading("Мой профиль");
 } else {
   form.hidden = false;
-  if (new URLSearchParams(location.search).get("login") === "expired") {
+  const loginReason = new URLSearchParams(location.search).get("login");
+  if (loginReason === "expired" || loginReason === "logout") {
     setMode(true);
-    showError("Сеанс завершён. Войдите снова.");
+    if (loginReason === "expired") showError("Сеанс завершён. Войдите снова.");
     history.replaceState(null, "", "/");
   }
 }
