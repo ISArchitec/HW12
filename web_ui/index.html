@@ -58,27 +58,34 @@
   </header>
 
   <main>
-    <form id="register" method="post">
+    <section class="account">
       <h1>Регистрация</h1>
-      <label for="name">Имя пользователя</label>
-      <input id="name" name="name" autocomplete="username" required>
-      <label for="password">Пароль</label>
-      <div class="password">
-        <input id="password" name="password" type="password" autocomplete="new-password" required>
-        <button id="reveal" type="button" aria-label="Показать пароль">
-          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/>
-            <circle cx="12" cy="12" r="3"/>
-            <path class="slash" d="M3 3L21 21"/>
-          </svg>
-        </button>
-      </div>
-      <button type="submit">Создать аккаунт <span aria-hidden="true">→</span></button>
+      <form id="register" method="post">
+        <label for="name">Имя пользователя</label>
+        <input id="name" name="name" autocomplete="username" required>
+        <label for="password">Пароль</label>
+        <div class="password">
+          <input id="password" name="password" type="password" autocomplete="new-password" required>
+          <button id="reveal" type="button" aria-label="Показать пароль">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/>
+              <circle cx="12" cy="12" r="3"/>
+              <path class="slash" d="M3 3L21 21"/>
+            </svg>
+          </button>
+        </div>
+        <button type="submit"><strong id="action">Создать аккаунт</strong> <span aria-hidden="true">→</span></button>
+        <div class="mode">
+          <span id="prompt">Уже есть аккаунт?</span>
+          <button type="button" id="switch-mode">Войти</button>
+        </div>
+      </form>
       <div class="feedback" aria-live="polite">
+        <p id="session"></p>
         <p id="message"></p>
         <p id="connection"></p>
       </div>
-    </form>
+    </section>
   </main>
 </body>
 </html>

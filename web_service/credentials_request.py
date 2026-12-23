@@ -3,12 +3,12 @@ from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
-class RegistrationRequest:
+class CredentialsRequest:
     name: str
     password: str = field(repr=False)
 
     @classmethod
-    def from_json(cls, body: bytes) -> "RegistrationRequest":
+    def from_json(cls, body: bytes) -> "CredentialsRequest":
         try:
             data = json.loads(body.decode("utf-8"))
         except RecursionError as error:

@@ -49,3 +49,9 @@ def find_user(credentials: UserCredentials) -> UserRecord | None:
             (credentials.name, credentials.password_hash),
         ).fetchone()
     return UserRecord(*row) if row else None
+
+
+def read_password_hash(name: str) -> str | None:
+    with _connection() as db:
+        row = db.execute("SELECT password_hash FROM users WHERE name = ?", (name,)).fetchone()
+    return row[0] if row else None

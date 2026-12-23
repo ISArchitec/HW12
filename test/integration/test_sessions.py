@@ -1,0 +1,40 @@
+from http.cookies import SimpleCookie
+from unittest.mock import patch
+
+from test.integration.handler_test_case import HandlerTestCase
+
+
+class SessionTest(HandlerTestCase):
+    def login(self, **headers):
+        return self.request("POST", "/login", b'{"name":"Leia","password":"example"}', **headers)
+
+    def start_session(self, **headers):
+        status, response_headers, _ = self.login(**headers)
+        self.assertEqual(status, 200)
+        return SimpleCookie(response_headers["Set-Cookie"])["session"]
+
+    @patch("web_service._sessions.monotonic")
+    def test_session_expires_exactly_after_one_hour(self, clock):
+        clock.return_value = 100
+        session = self.start_session()
+        self.assertEqual(session["max-age"], "3600")
+        cookie = session.OutputString(attrs=[])
+        clock.return_value = 3699
+        self.assertEqual(self.request("GET", "/session", Cookie=cookie)[0], 200)
+        clock.return_value = 3700
+        self.assertEqual(self.request("GET", "/session", Cookie=cookie)[0], 401)
+
+    def test_second_login_replaces_old_session_cookie(self):
+        previous = self.start_session().OutputString(attrs=[])
+        current = self.start_session(Cookie=previous).OutputString(attrs=[])
+        self.assertNotEqual(previous, current)
+        self.assertEqual(self.request("GET", "/session", Cookie=previous)[0], 401)
+        self.assertEqual(self.request("GET", "/session", Cookie=current)[0], 200)
+
+    def test_untrusted_origin_cannot_start_session(self):
+        status, headers, body = self.login(Origin="https://other.example")
+        self.assertEqual(status, 403)
+        self.assertTrue(body["error"])
+        self.assertNotIn("Set-Cookie", headers)
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+        self.factory.create.assert_not_called()

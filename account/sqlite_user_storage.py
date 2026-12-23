@@ -14,3 +14,7 @@ class SQLiteUserStorage(IUserStorage):
     def get_user(self, name: str, password_hash: str) -> User | None:
         record = database.find_user(database.UserCredentials(name, password_hash))
         return User(name=record.name, id=record.id) if record else None
+
+
+def _load_password_hash(name: str) -> str | None:
+    return database.read_password_hash(name)
