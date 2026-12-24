@@ -29,3 +29,11 @@ class SQLiteBookStorageTest(unittest.TestCase):
     def test_save_maps_description_to_record(self, save):
         self.storage.save(self.book)
         save.assert_called_once_with(self.record)
+
+    @patch("database.books.save")
+    @patch("database.books.get_book_description")
+    def test_save_lazy_description_loads_once_and_preserves_all_fields(self, get, save):
+        get.return_value = self.record
+        self.storage.save(BookDescription(7, storage=self.storage))
+        get.assert_called_once_with(7)
+        save.assert_called_once_with(self.record)
