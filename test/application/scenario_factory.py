@@ -6,8 +6,10 @@ from application import IApplicationSubscriber, RegisterScenario, ScenarioFactor
 from application.change_name_scenario import ChangeNameScenario
 from application.change_password_scenario import ChangePasswordScenario
 from application.login_scenario import LoginScenario
+from application.open_book_scenario import OpenBookScenario
 from application.search_books_scenario import SearchBooksScenario
 from book import IBookStorage
+from order import IOfferStorage
 
 
 class ScenarioFactoryTest(unittest.TestCase):
@@ -15,7 +17,14 @@ class ScenarioFactoryTest(unittest.TestCase):
         self.users = Mock(spec=IUserStorage)
         self.load_password_hash = Mock()
         self.books = Mock(spec=IBookStorage)
-        self.factory = ScenarioFactory(self.users, self.load_password_hash, self.books, Mock(spec=IApplicationSubscriber))
+        self.factory = ScenarioFactory(
+            self.users, self.load_password_hash, self.books, Mock(spec=IOfferStorage), Mock(spec=IApplicationSubscriber)
+        )
+
+    def test_open_book_creates_scenario_without_loading_book(self):
+        scenario = self.factory.create("open_book", ["1"])
+        self.assertIsInstance(scenario, OpenBookScenario)
+        self.books.get_book_description.assert_not_called()
 
     def test_search_books_creates_scenario_without_querying_storage(self):
         scenario = self.factory.create("search_books", ["Толстой"])

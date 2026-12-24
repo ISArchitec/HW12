@@ -95,7 +95,7 @@ button {
   width: 54px;
 }
 
-button[type=submit] {
+button[type=submit], #open-book {
   margin-top: 32px;
   width: 100%;
   background: #184845;
@@ -104,7 +104,7 @@ button[type=submit] {
   position: relative;
 }
 
-button[type=submit]:hover { background: #22625b; }
+button[type=submit]:hover, #open-book:enabled:hover { background: #22625b; }
 button[type=submit]:disabled { opacity: .7; cursor: wait; }
 button span { position: absolute; right: 20px; font-size: 24px; }
 .mode {
@@ -115,13 +115,13 @@ button span { position: absolute; right: 20px; font-size: 24px; }
   margin-top: 8px;
   font-size: 15px;
 }
-#switch-mode, #cancel-edit, #back-to-profile {
+#switch-mode, #cancel-edit, #back-to-profile, #back-to-results {
   height: 44px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#cancel-edit, #back-to-profile { margin: 4px auto 0; }
+#cancel-edit, #back-to-profile, #back-to-results { margin: 4px auto 0; }
 #session { padding: 0 0 20px; font-size: 20px; overflow-wrap: anywhere; }
 #profile-actions button {
   width: 100%;
@@ -149,6 +149,26 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 #book-results label:has(:checked) { background: #e2eee4; border-color: #184845; }
 #book-results input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #184845; }
 #book-results small { display: block; font-size: 14px; font-weight: normal; }
+#open-book { margin-top: 16px; }
+#open-book:disabled { opacity: .5; cursor: default; }
+#book-details { text-align: center; overflow-wrap: anywhere; }
+.book-cover {
+  width: min(100%, 232px);
+  min-height: 296px;
+  margin: 0 auto 12px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  padding: 28px 20px;
+  background: #184845;
+  color: #fff3d4;
+  border-radius: 3px 10px 10px 3px;
+  border-left: 8px solid #103737;
+  box-shadow: 3px 4px 0 #e1cfab;
+}
+#book-title { font: bold 26px/1.2 Georgia, serif; }
+.book-cover small { text-transform: uppercase; letter-spacing: .18em; color: #ffe8bb; }
+#book-price { font-size: 20px; font-weight: 600; }
 .feedback { min-height: 60px; font-size: 15px; }
 p { margin: 0; padding-top: 12px; }
 p:empty { display: none; }

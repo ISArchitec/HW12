@@ -1,13 +1,71 @@
-from dataclasses import dataclass
+import book
 
 
-@dataclass(frozen=True)
 class BookDescription:
-    id: int
-    seller_id: int
-    title: str | None = None
-    author: str | None = None
-    category: str | None = None
-    cover_file_name: str | None = None
-    catalog_id: int | None = None
-    actual_offer_id: int | None = None
+    def __init__(
+        self, id: int, seller_id: int | None = None, title: str | None = None,
+        author: str | None = None, category: str | None = None, cover_file_name: str | None = None,
+        catalog_id: int | None = None, actual_offer_id: int | None = None,
+        *, storage: "book.IBookStorage | None" = None,
+    ):
+        self._id = id
+        self._storage = storage
+        self._seller_id = seller_id
+        self._title = title
+        self._author = author
+        self._category = category
+        self._cover_file_name = cover_file_name
+        self._catalog_id = catalog_id
+        self._actual_offer_id = actual_offer_id
+
+    def _load(self) -> None:
+        if self._storage is None or self._seller_id is not None:
+            return
+        loaded = self._storage.get_book_description(self.id)
+        self._seller_id = loaded.seller_id
+        self._title = loaded.title
+        self._author = loaded.author
+        self._category = loaded.category
+        self._cover_file_name = loaded.cover_file_name
+        self._catalog_id = loaded.catalog_id
+        self._actual_offer_id = loaded.actual_offer_id
+        self._storage = None
+
+    @property
+    def id(self) -> int:
+        return self._id
+
+    @property
+    def seller_id(self) -> int:
+        self._load()
+        return self._seller_id
+
+    @property
+    def title(self) -> str | None:
+        self._load()
+        return self._title
+
+    @property
+    def author(self) -> str | None:
+        self._load()
+        return self._author
+
+    @property
+    def category(self) -> str | None:
+        self._load()
+        return self._category
+
+    @property
+    def cover_file_name(self) -> str | None:
+        self._load()
+        return self._cover_file_name
+
+    @property
+    def catalog_id(self) -> int | None:
+        self._load()
+        return self._catalog_id
+
+    @property
+    def actual_offer_id(self) -> int | None:
+        self._load()
+        return self._actual_offer_id

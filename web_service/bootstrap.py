@@ -3,11 +3,13 @@ from functools import partial
 from account.sqlite_user_storage import SQLiteUserStorage, _load_password_hash, _load_user_id, _load_user_name, _transaction
 from application import ScenarioFactory
 from book.sqlite_book_storage import SQLiteBookStorage
+from order.sqlite_offer_storage import SQLiteOfferStorage
 from web_service.request_handler import RequestHandler
 
 
 def scenario_factory_builder() -> partial[ScenarioFactory]:
-    return partial(ScenarioFactory, SQLiteUserStorage(), _load_password_hash, SQLiteBookStorage())
+    books = SQLiteBookStorage()
+    return partial(ScenarioFactory, SQLiteUserStorage(), _load_password_hash, books, SQLiteOfferStorage(books))
 
 
 def build_request_handler() -> partial[RequestHandler]:

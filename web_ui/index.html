@@ -97,6 +97,7 @@
           <fieldset id="book-results" hidden>
             <legend>Выберите издание</legend>
             <div id="book-options"></div>
+            <button type="button" id="open-book" disabled>Открыть карточку</button>
           </fieldset>
         </form>
         <template id="book-option">
@@ -105,6 +106,16 @@
             <span><strong></strong><small></small></span>
           </label>
         </template>
+        <article id="book-details" hidden>
+          <div class="book-cover">
+            <div id="book-author"></div>
+            <h2 id="book-title" tabindex="-1"></h2>
+            <small>Переплёт</small>
+          </div>
+          <p><span id="book-category"></span> · Издание № <span id="book-id"></span></p>
+          <p id="book-price"></p>
+          <button type="button" id="back-to-results">К результатам поиска</button>
+        </article>
         <form id="edit-profile" method="post" hidden>
           <fieldset id="rename" disabled hidden>
             <label for="new-name">Новое имя пользователя</label>

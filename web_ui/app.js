@@ -6,6 +6,7 @@
  * @typedef {{name: string}} SessionResponse
  * @typedef {{id: number, title: string|null, author: string|null, category: string|null}} Book
  * @typedef {{books: Book[]}} SearchResponse
+ * @typedef {Book & {cover_file_name: string|null, price: string|null}} BookDetails
  * @typedef {{error: string}} ErrorResponse
  */
 
@@ -48,6 +49,10 @@ const backToProfile = document.querySelector("#back-to-profile");
 const results = document.querySelector("#book-results");
 const options = document.querySelector("#book-options");
 const bookOption = document.querySelector("#book-option");
+
+const openBook = document.querySelector("#open-book");
+const bookDetails = document.querySelector("#book-details");
+const bookTitle = document.querySelector("#book-title");
 
 let login = false;
 let online = true;
@@ -123,6 +128,7 @@ function toggleSearch(open) {
 
 function clearResults() {
   results.hidden = true;
+  openBook.disabled = true;
   options.replaceChildren();
   message.textContent = "";
 }
@@ -153,6 +159,40 @@ searchForm.addEventListener("submit", async (event) => {
     options.append(option);
   }
   results.hidden = false;
+});
+
+options.addEventListener("change", () => {
+  openBook.disabled = false;
+  message.textContent = "";
+});
+
+openBook.addEventListener("click", async () => {
+  const selected = options.querySelector("input:checked");
+  if (!selected || searchBooks.disabled) return;
+  const id = Number(selected.value);
+  if (!Number.isSafeInteger(id)) return showError("Браузер не может точно передать номер издания.");
+  const book = await post("/books/details", { id },
+    [query, searchBooks, backToProfile, results]);
+  if (!book) return;
+
+  bookTitle.textContent = book.title || "Без названия";
+  document.querySelector("#book-author").textContent = book.author || "Автор не указан";
+  document.querySelector("#book-category").textContent = book.category || "Категория не указана";
+  document.querySelector("#book-id").textContent = book.id;
+  document.querySelector("#book-price").textContent = book.price === null
+    ? "Цена не указана"
+    : book.price.replace(".", ",") + " ₽";
+  setHeading("Карточка книги");
+  searchForm.hidden = true;
+  bookDetails.hidden = false;
+  bookTitle.focus();
+});
+
+document.querySelector("#back-to-results").addEventListener("click", () => {
+  setHeading("Найти книгу");
+  bookDetails.hidden = true;
+  searchForm.hidden = false;
+  options.querySelector("input:checked").focus();
 });
 
 function updateConnection(available) {
@@ -208,7 +248,7 @@ async function post(path, request, buttons) {
       body: JSON.stringify(request),
       signal: AbortSignal.timeout(10000),
     });
-    /** @type {RegistrationResponse | SessionResponse | SearchResponse | ErrorResponse} */
+    /** @type {RegistrationResponse | SessionResponse | SearchResponse | BookDetails | ErrorResponse} */
     const result = await response.json();
     updateConnection(true);
     if (response.status === 401 && onProfile) {

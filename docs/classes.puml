@@ -33,6 +33,7 @@ package Application {
   }
   interface IApplicationSubscriber {
     +onBooksFound(books: IEnumerable<BookDescription>)
+    +onBookOpened(item: Offer | BookDescription)
   }
   ScenarioFactory ..> IApplicationSubscriber
   ScenarioFactory ..> IScenario
