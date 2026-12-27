@@ -6,6 +6,9 @@
  * @typedef {{name: string}} SessionResponse
  * @typedef {{id: number, title: string|null, author: string|null, category: string|null, cover_file_name: string|null, rating: number|null}} Book
  * @typedef {{books: Book[]}} SearchResponse
+ * @typedef {{id: number, title: string|null, author: string|null, category: string|null, cover_file_name: string|null}} WishListBook
+ * @typedef {{name: string, books: WishListBook[]}} WishList
+ * @typedef {{wish_lists: WishList[]}} WishListsResponse
  * @typedef {{id: number, text: string, rating: number}} Review
  * @typedef {Review & {moderation_status: string, book_description_id: number|null}} PersonalReview
  * @typedef {Book & {price: string|null, has_offer: boolean, reviews: Review[]}} BookDetails
@@ -47,6 +50,13 @@ const myReviews = document.querySelector("#my-reviews");
 const personalReviews = document.querySelector("#personal-reviews");
 const myReviewList = document.querySelector("#my-review-list");
 const reviewsToProfile = document.querySelector("#reviews-to-profile");
+const myWishLists = document.querySelector("#my-wish-lists");
+const wishLists = document.querySelector("#wish-lists");
+const wishListsToProfile = document.querySelector("#wish-lists-to-profile");
+const createWishList = document.querySelector("#create-wish-list");
+const wishListName = document.querySelector("#wish-list-name");
+const saveWishList = document.querySelector("#save-wish-list");
+const wishListItems = document.querySelector("#wish-list-items");
 
 const findBook = document.querySelector("#find-book");
 const searchForm = document.querySelector("#book-search");
@@ -64,6 +74,9 @@ const backToResults = document.querySelector("#back-to-results");
 const bookDetails = document.querySelector("#book-details");
 const bookTitle = document.querySelector("#book-title");
 const bookOwnReviews = document.querySelector("#book-own-reviews");
+const bookWishList = document.querySelector("#book-wish-list");
+const addBookToWishList = document.querySelector("#add-book-to-wish-list");
+const bookWishListFeedback = document.querySelector("#book-wish-list-feedback");
 
 let routeRequest;
 let ownBookReviewsRequest;
@@ -238,6 +251,9 @@ function showBook(book) {
   document.querySelector("#book-id").textContent = book.id;
   document.querySelector("#book-price").textContent = book.has_offer
     ? book.price.replace(".", ",") + " ₽" : "Нет в продаже";
+  bookWishList.replaceChildren();
+  bookWishList.disabled = addBookToWishList.disabled = true;
+  bookWishListFeedback.textContent = "Загружаем списки желаний…";
 
   const reviews = document.querySelector("#reviews");
   const average = book.reviews.length
@@ -293,6 +309,17 @@ function showReview(book, reviewId) {
   title.focus({ preventScroll: true });
 }
 
+myWishLists.addEventListener("click", () => {
+  history.pushState({ from: location.hash }, "", "#wish-lists");
+  renderRoute();
+});
+
+document.querySelector("#manage-wish-lists").addEventListener("click", event => {
+  event.preventDefault();
+  history.pushState({ from: location.hash }, "", "#wish-lists");
+  renderRoute();
+});
+
 myReviews.addEventListener("click", () => {
   history.pushState({ from: location.hash }, "", "#my-reviews");
   renderRoute();
@@ -300,7 +327,7 @@ myReviews.addEventListener("click", () => {
 
 async function showPersonalReviews() {
   setHeading("Мои отзывы");
-  profileActions.hidden = editForm.hidden = searchForm.hidden = reader.hidden = true;
+  profileActions.hidden = editForm.hidden = searchForm.hidden = reader.hidden = wishLists.hidden = true;
   profile.hidden = false;
   document.body.classList.remove("reading");
   personalReviews.hidden = false;
@@ -374,6 +401,138 @@ async function showOwnBookReviews(bookId) {
   }
 }
 
+async function loadWishLists(signal) {
+  wishListItems.textContent = "Загружаем списки желаний…";
+  const result = await sendRequest("/profile/wish-lists", { method: "GET", cache: "no-store" }, [], signal, false);
+  if (signal.aborted) return false;
+  wishListItems.replaceChildren();
+  if (!result) {
+    wishListItems.textContent = "Не удалось загрузить списки желаний.";
+    return false;
+  }
+  if (!result.wish_lists.length) wishListItems.textContent = "У вас пока нет списков желаний.";
+  for (const wishList of result.wish_lists) {
+    const card = document.createElement("article");
+    card.className = "review";
+    const title = document.createElement("h3");
+    title.textContent = wishList.name;
+    card.append(title);
+    if (!wishList.books.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "В этом списке пока нет книг.";
+      card.append(empty);
+    }
+    for (const book of wishList.books) {
+      const row = document.createElement("div");
+      const option = bookOption.content.cloneNode(true);
+      option.querySelector("a").href = "#book/" + book.id;
+      showCover(option.querySelector(".cover"), book);
+      option.querySelector("strong").textContent = book.title || "Без названия";
+      option.querySelector("small").textContent = [book.author, book.category, "№ " + book.id]
+        .filter(Boolean).join(" · ");
+      option.querySelector(".rating").remove();
+      row.append(option);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Убрать из списка";
+      remove.setAttribute("aria-label", "Убрать книгу № " + book.id + " из списка «" + wishList.name + "»");
+      remove.addEventListener("click", () => changeWishList(
+        { action: "remove_book", name: wishList.name, book_id: book.id }, signal));
+      row.append(remove);
+      card.append(row);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Удалить список";
+    remove.setAttribute("aria-label", "Удалить список «" + wishList.name + "»");
+    remove.addEventListener("click", () => changeWishList({ action: "delete", name: wishList.name }, signal));
+    card.append(remove);
+    wishListItems.append(card);
+  }
+  return true;
+}
+
+let wishListChangePending = false;
+async function changeWishList(request, signal) {
+  if (wishListChangePending) return false;
+  wishListChangePending = true;
+  const controls = wishLists.querySelectorAll("button, input");
+  for (const control of controls) control.disabled = true;
+  try {
+    const result = await post("/profile/wish-lists", request, [], signal);
+    if (!result || signal.aborted) return false;
+    if (!await loadWishLists(signal)) return false;
+    message.textContent = result.message;
+    return true;
+  } finally {
+    for (const control of controls) control.disabled = false;
+    wishListChangePending = false;
+  }
+}
+
+async function showWishLists() {
+  setHeading("Мои списки желаний");
+  profile.hidden = false;
+  profileActions.hidden = editForm.hidden = searchForm.hidden = reader.hidden = personalReviews.hidden = true;
+  myReviewList.replaceChildren();
+  wishLists.hidden = false;
+  document.body.classList.remove("reading");
+  message.textContent = "";
+  wishListsToProfile.focus();
+  routeRequest = new AbortController();
+  await loadWishLists(routeRequest.signal);
+}
+
+createWishList.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (saveWishList.disabled || wishLists.hidden) return;
+  const name = wishListName.value;
+  if (!name.trim()) return showError("Введите название списка.", wishListName);
+  if (await changeWishList({ action: "create", name }, routeRequest.signal)) createWishList.reset();
+});
+
+async function loadBookWishLists(bookId, signal) {
+  bookWishList.disabled = addBookToWishList.disabled = true;
+  const result = await sendRequest("/profile/wish-lists", { method: "GET", cache: "no-store" }, [], signal, false);
+  if (signal.aborted || reader.hidden || Number(reader.dataset.book) !== bookId) return false;
+  if (!result) {
+    bookWishListFeedback.textContent = "Не удалось загрузить списки желаний.";
+    return false;
+  }
+  bookWishList.replaceChildren();
+  let available = false;
+  for (const wishList of result.wish_lists) {
+    const option = document.createElement("option");
+    option.value = wishList.name;
+    option.textContent = wishList.name;
+    option.disabled = wishList.books.some(book => book.id === bookId);
+    available ||= !option.disabled;
+    bookWishList.append(option);
+  }
+  if (available) {
+    bookWishList.selectedIndex = [...bookWishList.options].findIndex(option => !option.disabled);
+    bookWishList.disabled = addBookToWishList.disabled = false;
+    bookWishListFeedback.textContent = "";
+  } else {
+    bookWishList.disabled = addBookToWishList.disabled = true;
+    bookWishListFeedback.textContent = result.wish_lists.length
+      ? "Книга уже есть во всех ваших списках." : "Сначала создайте список желаний.";
+  }
+  return true;
+}
+
+document.querySelector("#add-to-wish-list").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (addBookToWishList.disabled || bookDetails.hidden) return;
+  const bookId = Number(reader.dataset.book);
+  if (!Number.isSafeInteger(bookId)) return showError("Браузер не может точно передать номер издания.");
+  const name = bookWishList.value;
+  const result = await post("/profile/wish-lists", { action: "add", name, book_id: bookId },
+    [bookWishList, addBookToWishList], routeRequest.signal);
+  if (!result || routeRequest.signal.aborted || Number(reader.dataset.book) !== bookId) return;
+  if (await loadBookWishLists(bookId, routeRequest.signal)) bookWishListFeedback.textContent = result.message;
+});
+
 async function renderRoute() {
   routeRequest?.abort();
   routeRequest = null;
@@ -381,6 +540,18 @@ async function renderRoute() {
   ownBookReviewsRequest = null;
   const route = /^#book\/(\d+)(?:\/review\/(\d+))?$/.exec(location.hash);
   if (location.hash === "#my-reviews") return showPersonalReviews();
+  if (location.hash === "#wish-lists") return showWishLists();
+  if (!wishLists.hidden) {
+    wishLists.hidden = true;
+    wishListItems.replaceChildren();
+    message.textContent = "";
+    if (!route && !history.state?.query) {
+      setHeading("Мой профиль");
+      profileActions.hidden = false;
+      myWishLists.focus();
+      return;
+    }
+  }
   if (!personalReviews.hidden) {
     personalReviews.hidden = true;
     myReviewList.replaceChildren();
@@ -418,7 +589,8 @@ async function renderRoute() {
   backToBook.hidden = !route[2];
   backToResults.hidden = Boolean(route[2]);
   backToResults.textContent = history.state?.from === "#my-reviews"
-    ? "← К моим отзывам" : "← К результатам поиска";
+    ? "← К моим отзывам" : history.state?.from === "#wish-lists"
+      ? "← К спискам желаний" : "← К результатам поиска";
   setHeading(route[2] ? "Отзыв о книге" : "Карточка книги");
   window.scrollTo(0, 0);
   const id = Number(route[1]);
@@ -434,7 +606,8 @@ async function renderRoute() {
   if (route[2]) showReview(openedBook, Number(route[2]));
   else {
     showBook(openedBook);
-    await showOwnBookReviews(id);
+    routeRequest ??= new AbortController();
+    await Promise.all([showOwnBookReviews(id), loadBookWishLists(id, routeRequest.signal)]);
   }
 }
 
@@ -442,27 +615,30 @@ profile.addEventListener("click", event => {
   const link = event.target.closest('a[href^="#book/"]');
   if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (reader.hidden && personalReviews.hidden) history.replaceState({ query: query.value }, "", location.href);
+  if (reader.hidden && personalReviews.hidden && wishLists.hidden) history.replaceState({ query: query.value }, "", location.href);
   history.pushState({ from: location.hash }, "", link.hash);
   renderRoute();
 });
 
 function goBack() {
-  const target = !personalReviews.hidden ? ""
+  const target = !wishLists.hidden ? history.state?.from || ""
+    : !personalReviews.hidden ? ""
     : !backToBook.hidden ? "#book/" + reader.dataset.book
-    : history.state?.from === "#my-reviews" ? "#my-reviews" : "";
+    : history.state?.from === "#my-reviews" || history.state?.from === "#wish-lists"
+      ? history.state.from : "";
   if (history.state?.from === target) return history.back();
   history.replaceState(null, "", location.pathname + target);
   renderRoute();
 }
 
 reviewsToProfile.addEventListener("click", goBack);
+wishListsToProfile.addEventListener("click", goBack);
 backToResults.addEventListener("click", goBack);
 backToBook.addEventListener("click", goBack);
 if (onProfile) {
   window.addEventListener("hashchange", renderRoute);
   window.addEventListener("keydown", event => {
-    if (event.key === "Escape" && (!reader.hidden || !personalReviews.hidden) && !event.repeat) goBack();
+    if (event.key === "Escape" && (!reader.hidden || !personalReviews.hidden || !wishLists.hidden) && !event.repeat) goBack();
   });
 }
 
@@ -526,7 +702,7 @@ async function sendRequest(path, options, buttons, signal, clearMessage = true) 
       credentials: "include",
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    /** @type {RegistrationResponse | SessionResponse | SearchResponse | BookDetails | {reviews: PersonalReview[]} | ErrorResponse} */
+    /** @type {RegistrationResponse | SessionResponse | SearchResponse | BookDetails | WishListsResponse | {reviews: PersonalReview[]} | ErrorResponse} */
     const result = await response.json();
     if (signal?.aborted) return;
     updateConnection(true);

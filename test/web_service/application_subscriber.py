@@ -3,13 +3,67 @@ import unittest
 from decimal import Decimal
 from unittest.mock import Mock
 
-from book import BookDescription, IReviewStorage, ModerationStatus, Review
+from book import BookDescription, IBookStorage, IReviewStorage, ModerationStatus, Review
+from book.i_wish_list_storage import IWishListStorage
+from book.wish_list import WishList
 from order import Offer
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.book_details_response import BookDetailsResponse
 
 
 class ApplicationSubscriberTest(unittest.TestCase):
+    def test_wish_lists_start_as_an_empty_response(self):
+        subscriber = ApplicationSubscriber()
+        self.assertEqual(json.loads(subscriber.wish_lists_response.to_json()), {"wish_lists": []})
+
+    def test_wish_lists_keep_exact_names_and_book_order_without_internal_fields(self):
+        storage = Mock(spec=IWishListStorage)
+        subscriber = ApplicationSubscriber()
+        first = WishList(" Позже ", 42, storage=storage, books=(
+            BookDescription(7, 9, "Ёжик", None, "Сказка", None, catalog_id=6),
+            BookDescription(3, 8, "Мир", "Автор", None, "cover.svg"),
+        ))
+        second = WishList("Читаю", 42, storage=storage)
+        subscriber.on_wish_lists_found(iter((first, second)))
+        self.assertEqual(json.loads(subscriber.wish_lists_response.to_json()), {"wish_lists": [
+            {"name": " Позже ", "books": [
+                {"id": 7, "title": "Ёжик", "author": None, "category": "Сказка", "cover_file_name": None},
+                {"id": 3, "title": "Мир", "author": "Автор", "category": None, "cover_file_name": "cover.svg"},
+            ]},
+            {"name": "Читаю", "books": []},
+        ]})
+
+    def test_empty_wish_list_result_replaces_previous_response(self):
+        storage = Mock(spec=IWishListStorage)
+        subscriber = ApplicationSubscriber()
+        subscriber.on_wish_lists_found([WishList("Позже", 42, storage=storage)])
+        subscriber.on_wish_lists_found(iter(()))
+        self.assertEqual(json.loads(subscriber.wish_lists_response.to_json()), {"wish_lists": []})
+
+    def test_wish_list_books_are_loaded_once_when_response_is_built(self):
+        storage = Mock(spec=IWishListStorage)
+        storage.get_wish_list.return_value = WishList(
+            "Позже", 42, storage=storage, books=(BookDescription(7, 0, "Книга"),),
+        )
+        reference = WishList("Позже", 42, storage=storage, books=None)
+        subscriber = ApplicationSubscriber()
+        subscriber.on_wish_lists_found([reference])
+        self.assertEqual(subscriber.wish_lists_response.wish_lists[0]["books"][0]["id"], 7)
+        storage.get_wish_list.assert_called_once_with(42, "Позже")
+
+    def test_book_preview_is_loaded_once_from_injected_book_storage(self):
+        book_storage = Mock(spec=IBookStorage)
+        book_storage.get_book_description.return_value = BookDescription(7, 0, "Книга", "Автор", "Роман", "cover.svg")
+        wish_list = WishList(
+            "Позже", 42, storage=Mock(spec=IWishListStorage), books=(BookDescription(7, storage=book_storage),),
+        )
+        subscriber = ApplicationSubscriber()
+        subscriber.on_wish_lists_found([wish_list])
+        self.assertEqual(subscriber.wish_lists_response.wish_lists[0]["books"][0], {
+            "id": 7, "title": "Книга", "author": "Автор", "category": "Роман", "cover_file_name": "cover.svg",
+        })
+        book_storage.get_book_description.assert_called_once_with(7)
+
     def test_response_contains_only_search_fields(self):
         subscriber = ApplicationSubscriber()
         book = BookDescription(7, 42, "Мир", "Автор", "Роман", "cover.png", 9, 17)

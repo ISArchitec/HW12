@@ -1,8 +1,15 @@
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from http.cookies import SimpleCookie
 from threading import Barrier
+from unittest.mock import patch
 
+import database
+from book.book_description import BookDescription
+from book.sqlite_book_storage import SQLiteBookStorage
+from book.sqlite_wish_list_storage import SQLiteWishListStorage
+from book.wish_list import WishList
 from test.integration.api_test_case import ApiTestCase, origin
 
 
@@ -204,3 +211,27 @@ class ProfileTest(ApiTestCase):
                 self.assertEqual(self.remove_profile(cookie, payload)[0], 400)
         self.assertEqual(self.users(), before)
         self.assertEqual(self.request("GET", "/session", Cookie=cookie)[0], 200)
+
+    def test_removal_clears_wish_lists_before_account_name_is_reused(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            user_id = database.read_user_id("Лея")
+            lists = SQLiteWishListStorage(SQLiteBookStorage())
+            lists.save(WishList("Позже", user_id, storage=lists, books=(BookDescription(2, 0),)))
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "old"})[0], 200)
+            self.assertEqual(lists.find(user_id, ""), [])
+            self.assertEqual(self.register("Лея", "new")[0], 201)
+            replacement_id = database.read_user_id("Лея")
+            self.assertEqual(lists.find(replacement_id, ""), [])
+
+    def test_failed_removal_keeps_users_wish_list_and_books(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            user_id = database.read_user_id("Лея")
+            lists = SQLiteWishListStorage(SQLiteBookStorage())
+            lists.save(WishList("Позже", user_id, storage=lists, books=(BookDescription(2, 0),)))
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "wrong"})[0], 403)
+            saved = lists.get_wish_list(user_id, "Позже")
+            self.assertEqual([book.id for book in saved.get_books()], [2])

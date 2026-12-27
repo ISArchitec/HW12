@@ -3,6 +3,11 @@ from dataclasses import dataclass, field
 
 import account
 from book import BookDescription, ModerationStatus, Review
+from book.wish_list import WishList
+
+
+def _valid_wish_list(wish_list: WishList, user_id: int, existing: Iterable[WishList]) -> bool:
+    return wish_list.user_id == user_id and all(item.name != wish_list.name for item in existing)
 
 
 @dataclass(init=False)
@@ -12,16 +17,22 @@ class User:
     _password_hash: str | None = field(repr=False, compare=False)
     _storage: "account.IUserStorage | None" = field(repr=False, compare=False)
     _reviews: list[Review] = field(repr=False, compare=False)
+    _wish_lists: list[WishList] = field(repr=False, compare=False)
 
     def __init__(
         self, name: str, id: int, password_hash: str | None = None, *, storage: "account.IUserStorage | None" = None,
-        reviews: Iterable[Review] = (),
+        reviews: Iterable[Review] = (), wish_lists: Iterable[WishList] = (),
     ):
         self._storage = storage
         self._reviews = list(reviews)
+        self._wish_lists = []
         self._id = id
         self._name = name
         self._password_hash = password_hash
+        for wish_list in wish_lists:
+            if not _valid_wish_list(wish_list, self.id, self._wish_lists):
+                raise ValueError("Invalid wish list for user")
+            self._wish_lists.append(wish_list)
 
     @property
     def id(self) -> int:
@@ -53,6 +64,15 @@ class User:
             0, text.strip(), rating, self.id, ModerationStatus.NEW, book_description_id=book_description.id
         )
         self._reviews.append(review)
+        return True
+
+    def get_wish_lists(self) -> tuple[WishList, ...]:
+        return tuple(self._wish_lists)
+
+    def create_wish_list(self, wish_list: WishList) -> bool:
+        if not _valid_wish_list(wish_list, self.id, self._wish_lists):
+            return False
+        self._wish_lists.append(wish_list)
         return True
 
     def remove(self) -> None:

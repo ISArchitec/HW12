@@ -43,6 +43,16 @@ def transaction(*, write: bool):
             _current_connection.reset(token)
 
 
+@contextmanager
+def atomic(*, write: bool):
+    if _current_connection.get() is not None:
+        yield
+        return
+    with transaction(write=write) as commit:
+        yield
+        commit()
+
+
 def initialize():
     with _connection() as db:
         db.execute("""
@@ -115,5 +125,8 @@ def remove_user(user_id: int, password_hash: str | None) -> None:
         result = db.execute("DELETE FROM users WHERE id = ? AND password_hash = ?", (user_id, password_hash))
         if result.rowcount != 1:
             raise PermissionError("User not found")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'wish_lists'").fetchone():
+            db.execute("DELETE FROM wish_list_books WHERE user_id = ?", (user_id,))
+            db.execute("DELETE FROM wish_lists WHERE user_id = ?", (user_id,))
         if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reviews'").fetchone():
             db.execute("UPDATE reviews SET user_id = NULL WHERE user_id = ?", (user_id,))

@@ -6,9 +6,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
+import database
 from account import User
 from account.sqlite_user_storage import SQLiteUserStorage
+from book.book_description import BookDescription
+from book.sqlite_book_storage import SQLiteBookStorage
 from book.sqlite_review_storage import SQLiteReviewStorage
+from book.sqlite_wish_list_storage import SQLiteWishListStorage
+from book.wish_list import WishList
 from test.integration.api_test_case import ApiTestCase, origin
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.bootstrap import scenario_factory_builder
@@ -17,6 +22,13 @@ from web_service.bootstrap import scenario_factory_builder
 def build_scenario_factory():
     factory = scenario_factory_builder()
     return factory(ApplicationSubscriber())
+
+
+def build_user_storage():
+    reviews = SQLiteReviewStorage()
+    books = SQLiteBookStorage(reviews)
+    wish_lists = SQLiteWishListStorage(books)
+    return SQLiteUserStorage(reviews, wish_lists)
 
 
 class RegistrationTest(ApiTestCase):
@@ -122,7 +134,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage(SQLiteReviewStorage())
+            storage = build_user_storage()
             user = storage.create_user("Лея", "hash-1")
             self.assertEqual((user.id, user.name, user.password_hash), (1, "Лея", "hash-1"))
             self.assertIsNone(storage.create_user("Лея", "hash-2"))
@@ -134,7 +146,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage(SQLiteReviewStorage())
+            storage = build_user_storage()
             user = storage.create_user("Лея", "hash-1")
             older_copy = storage.get_user("Лея", "hash-1")
             user.name = "Рей"
@@ -149,7 +161,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage(SQLiteReviewStorage())
+            storage = build_user_storage()
             user = storage.create_user("Лея", "hash-1")
             storage.save(User(id=user.id, name="Рей", password_hash="hash-2"))
             self.assertEqual(storage.get_user("Рей", "hash-2").id, user.id)
@@ -159,7 +171,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage(SQLiteReviewStorage())
+            storage = build_user_storage()
             with self.assertRaises(PermissionError):
                 storage.save(User(id=42, name="Рей", password_hash="hash-2"))
             self.assertIsNone(storage.get_user("Рей", "hash-2"))
@@ -168,7 +180,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage(SQLiteReviewStorage())
+            storage = build_user_storage()
             user = storage.create_user("Лея", "hash-1")
             user.name = "Рей"
             user.password_hash = "hash-2"
@@ -182,10 +194,55 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage(SQLiteReviewStorage())
+            storage = build_user_storage()
             old_user = storage.create_user("Лея", "hash-1")
             old_user.remove()
             new_user = storage.create_user("Лея", "hash-2")
             with self.assertRaises(PermissionError):
                 old_user.remove()
             self.assertEqual(storage.get_user("Лея", "hash-2").id, new_user.id)
+
+    def test_save_user_persists_wish_list_and_book_order_after_reload(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = build_user_storage()
+            wish_lists = SQLiteWishListStorage(SQLiteBookStorage())
+            user = storage.create_user("Лея", "hash")
+            user.create_wish_list(WishList(
+                "Позже", user.id, storage=wish_lists, books=(BookDescription(2, 0), BookDescription(1, 0)),
+            ))
+            storage.save(user)
+            saved, = build_user_storage().get_user_by_id(user.id).get_wish_lists()
+            self.assertEqual((saved.name, [book.id for book in saved.get_books()]), ("Позже", [2, 1]))
+
+    def test_failed_second_wish_list_rolls_back_user_and_first_list(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = build_user_storage()
+            wish_lists = SQLiteWishListStorage(SQLiteBookStorage())
+            user = storage.create_user("Лея", "hash")
+            user.name = "Рей"
+            user.create_wish_list(WishList("Первый", user.id, storage=wish_lists, books=(BookDescription(1, 0),)))
+            user.create_wish_list(WishList("Второй", user.id, storage=wish_lists, books=(BookDescription(99999, 0),)))
+            with self.assertRaises(KeyError):
+                storage.save(user)
+            reloaded = build_user_storage().get_user_by_id(user.id)
+            self.assertEqual((reloaded.name, reloaded.get_wish_lists()), ("Лея", ()))
+
+    def test_save_user_joins_external_transaction_and_rolls_back_with_it(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = build_user_storage()
+            wish_lists = SQLiteWishListStorage(SQLiteBookStorage())
+            user = storage.create_user("Лея", "hash")
+            user.name = "Рей"
+            user.create_wish_list(WishList("Позже", user.id, storage=wish_lists))
+            with self.assertRaisesRegex(RuntimeError, "cancel"):
+                with database.transaction(write=True):
+                    storage.save(user)
+                    raise RuntimeError("cancel")
+            reloaded = build_user_storage().get_user_by_id(user.id)
+            self.assertEqual((reloaded.name, reloaded.get_wish_lists()), ("Лея", ()))

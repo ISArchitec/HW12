@@ -9,11 +9,13 @@ from application.change_password_scenario import ChangePasswordScenario
 from application.i_application_subscriber import IApplicationSubscriber
 from application.i_scenario import IScenario
 from application.login_scenario import LoginScenario
+from application.manage_wish_lists_scenario import ManageWishListsScenario
 from application.open_book_scenario import OpenBookScenario
 from application.register_scenario import RegisterScenario
 from application.remove_user_scenario import RemoveUserScenario
 from application.search_books_scenario import SearchBooksScenario
 from book import IBookStorage, IReviewStorage
+from book.i_wish_list_storage import IWishListStorage
 from order import IOfferStorage
 
 
@@ -21,11 +23,12 @@ class ScenarioFactory:
     def __init__(
         self, users: IUserStorage, load_password_hash: Callable[[str], str | None],
         books: IBookStorage, offers: IOfferStorage, subscriber: IApplicationSubscriber,
-        reviews: IReviewStorage,
+        reviews: IReviewStorage, wish_lists: IWishListStorage,
     ):
         self._users = users
         self._books = books
         self._reviews = reviews
+        self._wish_lists = wish_lists
         self._offers = offers
         self._subscriber = subscriber
         self._load_password_hash = load_password_hash
@@ -52,5 +55,9 @@ class ScenarioFactory:
                 return OwnReviewsScenario(self._users, parameters, self._subscriber)
             case "delete_review":
                 return DeleteReviewScenario(self._users, self._reviews, parameters)
+            case "wish_lists":
+                return ManageWishListsScenario(
+                    self._users, self._wish_lists, self._books, parameters, self._subscriber,
+                )
             case _:
                 raise ValueError("Unknown command")

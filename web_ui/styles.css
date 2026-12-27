@@ -115,7 +115,7 @@ button span { position: absolute; right: 20px; font-size: 24px; }
   margin-top: 8px;
   font-size: 15px;
 }
-#switch-mode, #cancel-edit, #back-to-profile, #reviews-to-profile {
+#switch-mode, #cancel-edit, #back-to-profile, #reviews-to-profile, #wish-lists-to-profile {
   height: 44px;
   font-weight: 600;
   text-decoration: underline;
@@ -133,6 +133,7 @@ button span { position: absolute; right: 20px; font-size: 24px; }
   font-weight: 600;
 }
 #profile-actions button:hover { background: #e2eee4; }
+#create-wish-list { margin-top: 20px; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 #book-results h2 { font: normal 24px Georgia, serif; }
 .book-card {
@@ -211,6 +212,16 @@ body.reading { display: block; }
 #my-review-list .review, #book-own-reviews .review { min-width: 0; padding: 20px; }
 #my-review-list .rating, #book-own-reviews .rating { display: inline-block; margin-right: 12px; }
 #my-review-list p, #book-own-reviews p { white-space: pre-wrap; }
+#wish-list-items { display: grid; gap: 16px; margin-top: 24px; overflow-wrap: anywhere; }
+#wish-list-items .review { min-width: 0; padding: 18px; }
+#wish-list-items h3 { margin: 0 0 12px; font: bold 22px/1.2 Georgia, serif; }
+#wish-list-items .review > div { padding: 12px 0; border-top: 1px solid #d6d5c6; }
+#wish-list-items .book-card { grid-template-columns: 52px minmax(0, 1fr); gap: 12px; margin: 0; padding: 8px; }
+#wish-list-items .book-card strong { font-size: 16px; }
+#wish-list-items .review button { justify-items: start; min-height: 44px; height: auto; margin-top: 4px; padding: 4px 0; color: #a03216; font-weight: 600; text-align: left; }
+#wish-list-items .review button:hover { text-decoration: underline; }
+#wish-list-items .review button:disabled { opacity: .6; cursor: wait; }
+#wish-list-items .review > button { width: 100%; margin-top: 12px; border-top: 1px solid #d6d5c6; }
 .delete-review { height: 44px; margin-top: 8px; padding: 0; color: #a03216; font-weight: 600; }
 .delete-review:hover { text-decoration: underline; }
 .delete-review:disabled { opacity: .6; cursor: wait; }
@@ -218,6 +229,11 @@ body.reading { display: block; }
 #review-form textarea, #review-form select { width: 100%; margin: 8px 0 18px; font: inherit; }
 #review-form textarea { resize: vertical; }
 #review-feedback { min-height: 28px; }
+#add-to-wish-list { margin-top: 24px; max-width: 520px; }
+#book-wish-list { width: 100%; height: 54px; padding: 0 12px; border: 1px solid #939d91; border-radius: 10px; background: #fffefa; color: inherit; font: inherit; }
+#add-to-wish-list button[type=submit] { margin-top: 12px; }
+#book-wish-list-feedback { min-height: 28px; }
+#manage-wish-lists { display: inline-block; margin-top: 8px; color: inherit; font-weight: 600; text-underline-offset: 3px; }
 #review-details { margin: 48px auto; max-width: 760px; }
 #review-text { white-space: pre-wrap; font: clamp(20px, 2vw, 25px)/1.65 Georgia, serif; padding-top: 28px; }
 .feedback { min-height: 60px; font-size: 15px; }

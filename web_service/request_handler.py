@@ -22,6 +22,8 @@ from web_service.profile_change_request import ProfileChangeRequest
 from web_service.registration_response import RegistrationResponse
 from web_service.review_request import ReviewRequest
 from web_service.session_response import SessionResponse
+from web_service.wish_list_request import WishListRequest
+from web_service.wish_lists_response import WishListsResponse
 
 
 ui_port = int(os.getenv("UI_PORT", "8080"))
@@ -68,7 +70,7 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _respond(
         self,
         code: int,
-        payload: BookDetailsResponse | BookSearchResponse | ImageResponse | OwnReviewsResponse | RegistrationResponse | SessionResponse | ErrorResponse | HealthResponse | None = None,
+        payload: BookDetailsResponse | BookSearchResponse | ImageResponse | OwnReviewsResponse | WishListsResponse | RegistrationResponse | SessionResponse | ErrorResponse | HealthResponse | None = None,
         *,
         cookie: str | None = None,
     ):
@@ -94,12 +96,26 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path not in ("/register", "/login", "/logout", *book_paths, "/session", "/health", "/profile/reviews", *profile_commands) and not self.path.startswith("/profile/reviews/"):
+        if self.path not in ("/register", "/login", "/logout", *book_paths, "/session", "/health", "/profile/reviews", "/profile/wish-lists", *profile_commands) and not self.path.startswith("/profile/reviews/"):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         self._respond(204)
 
     def do_GET(self):
         path, separator, query = self.path.partition("?")
+        if path == "/profile/wish-lists":
+            if separator:
+                return self._respond(400, ErrorResponse("Некорректный запрос."))
+            try:
+                with self._transaction(write=False):
+                    user_id = session_user_id(self.headers.get("Cookie", ""))
+                    if user_id is None or self._load_user_name(user_id) is None:
+                        return self._respond(401, ErrorResponse("Нет активного сеанса."))
+                    self._factory.create("wish_lists", [str(user_id), "list"]).run()
+            except PermissionError:
+                return self._respond(401, ErrorResponse("Нет активного сеанса."))
+            except OSError:
+                return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
+            return self._respond(200, self._subscriber.wish_lists_response)
         if path == "/profile/reviews":
             book_id = None
             if separator:
@@ -180,7 +196,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         return self._respond(200, RegistrationResponse("Отзыв удалён."))
 
     def do_POST(self):
-        if self.path not in ("/register", "/login", "/logout", *book_paths, *profile_commands):
+        if self.path not in ("/register", "/login", "/logout", *book_paths, "/profile/wish-lists", *profile_commands):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         origin = self.headers.get("Origin")
         if origin and origin not in ui_origins:
@@ -206,15 +222,23 @@ class RequestHandler(BaseHTTPRequestHandler):
             with self._transaction(write=self.path not in ("/books/search", "/books/details")) as commit:
                 if self.path in book_paths:
                     code, response, cookie = self._handle_books(body)
+                elif self.path == "/profile/wish-lists":
+                    code, response, cookie = self._manage_wish_lists(body)
                 elif self.path in profile_commands:
                     code, response, cookie = self._change_profile(body, commit)
                 else:
                     code, response, cookie = self._authenticate(body, commit)
         except UnicodeError:
             return self._respond(400, ErrorResponse("Некорректная строка."))
+        except KeyError:
+            if self.path == "/profile/wish-lists":
+                return self._respond(404, ErrorResponse("Список или издание не найдены."))
+            raise
         except FileExistsError:
             return self._respond(409, ErrorResponse("Это имя уже занято."))
         except PermissionError:
+            if self.path == "/profile/wish-lists":
+                return self._respond(401, ErrorResponse("Нет активного сеанса."))
             if self.path in profile_commands:
                 if session_user_id(self.headers.get("Cookie", "")) is None:
                     return self._respond(401, ErrorResponse("Нет активного сеанса."))
@@ -225,6 +249,27 @@ class RequestHandler(BaseHTTPRequestHandler):
         except OSError:
             return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
         self._respond(code, response, cookie=cookie)
+
+    def _manage_wish_lists(self, body: bytes):
+        user_id = session_user_id(self.headers.get("Cookie", ""))
+        if user_id is None or self._load_user_name(user_id) is None:
+            return 401, ErrorResponse("Нет активного сеанса."), None
+        try:
+            request = WishListRequest.from_json(body)
+            parameters = [str(user_id), request.action, request.name]
+            if request.book_id is not None:
+                parameters.append(str(request.book_id))
+            scenario = self._factory.create("wish_lists", parameters)
+        except ValueError:
+            return 400, ErrorResponse("Проверьте название списка и номер книги."), None
+        scenario.run()
+        message = {
+            "create": "Список создан.",
+            "add": "Книга добавлена в список.",
+            "remove_book": "Книга удалена из списка.",
+            "delete": "Список удалён.",
+        }[request.action]
+        return (201 if request.action == "create" else 200), RegistrationResponse(message), None
 
     def _handle_books(self, body: bytes):
         user_id = session_user_id(self.headers.get("Cookie", ""))

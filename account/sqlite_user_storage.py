@@ -2,19 +2,22 @@ import database
 from account.i_user_storage import IUserStorage
 from account.user import User
 from book import IReviewStorage, Review
+from book.i_wish_list_storage import IWishListStorage
 from database import reviews
 
 
 class SQLiteUserStorage(IUserStorage):
-    def __init__(self, review_storage: IReviewStorage):
+    def __init__(self, review_storage: IReviewStorage, wish_list_storage: IWishListStorage):
         self._review_storage = review_storage
+        self._wish_list_storage = wish_list_storage
         database.initialize()
         reviews.initialize()
 
     def _make_user(self, id: int, name: str, password_hash: str) -> User:
         review_ids = reviews.for_user(id)
         history = (Review(review_id, storage=self._review_storage) for review_id in review_ids)
-        return User(name, id, password_hash, storage=self, reviews=history)
+        wish_lists = self._wish_list_storage.find(id, "")
+        return User(name, id, password_hash, storage=self, reviews=history, wish_lists=wish_lists)
 
     def get_user_by_id(self, id: int) -> User | None:
         account = database.read_account_by_id(id)
@@ -31,7 +34,10 @@ class SQLiteUserStorage(IUserStorage):
     def save(self, user: User) -> None:
         if user.password_hash is None:
             raise PermissionError("Missing credentials")
-        database.save_user(user.id, database.UserCredentials(user.name, user.password_hash))
+        with database.atomic(write=True):
+            database.save_user(user.id, database.UserCredentials(user.name, user.password_hash))
+            for wish_list in user.get_wish_lists():
+                self._wish_list_storage.save(wish_list)
 
     def remove(self, user: User) -> None:
         database.remove_user(user.id, user.password_hash)

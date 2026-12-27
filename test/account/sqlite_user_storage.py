@@ -1,20 +1,27 @@
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from account import User
 from account.sqlite_user_storage import SQLiteUserStorage
 from book import IReviewStorage, ModerationStatus, Review
+from book.i_wish_list_storage import IWishListStorage
+from book.wish_list import WishList
 from database import UserCredentials, UserRecord
 
 
 class SQLiteUserStorageTest(unittest.TestCase):
     def setUp(self):
         self.reviews = Mock(spec=IReviewStorage)
+        self.wish_lists = Mock(spec=IWishListStorage)
+        self.wish_lists.find.return_value = []
         history = patch("database.reviews.for_user", return_value=[])
         self.history = history.start()
         self.addCleanup(history.stop)
+        atomic = patch("database.atomic")
+        atomic.start()
+        self.addCleanup(atomic.stop)
         with patch("database.initialize"), patch("database.reviews.initialize"):
-            self.storage = SQLiteUserStorage(self.reviews)
+            self.storage = SQLiteUserStorage(self.reviews, self.wish_lists)
 
     @patch("database.insert_user")
     def test_create_maps_credentials_and_returns_domain_user(self, insert):
@@ -83,3 +90,20 @@ class SQLiteUserStorageTest(unittest.TestCase):
         self.assertEqual((review.text, review.rating, review.user_id, review.get_moderation_status()),
                          ("Текст", 4, 42, ModerationStatus.NEW))
         self.reviews.get_review.assert_called_once_with(12)
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_user_lookup_keeps_lazy_wish_list_references(self, read):
+        reference = WishList("Позже", 42, storage=self.wish_lists, books=None)
+        self.wish_lists.find.return_value = [reference]
+        user = self.storage.get_user_by_id(42)
+        self.assertEqual(user.get_wish_lists(), (reference,))
+        self.wish_lists.get_wish_list.assert_not_called()
+
+    @patch("database.save_user")
+    def test_save_user_saves_each_wish_list(self, save):
+        first = WishList("Позже", 42, storage=self.wish_lists)
+        second = WishList("Читаю", 42, storage=self.wish_lists)
+        user = User("Лея", 42, "encoded", wish_lists=(first, second))
+        self.storage.save(user)
+        self.wish_lists.save.assert_has_calls([call(first), call(second)])
+        self.assertEqual(self.wish_lists.save.call_count, 2)

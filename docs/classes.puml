@@ -35,6 +35,7 @@ package Application {
     +onBooksFound(books: IEnumerable<BookDescription>)
     +onBookOpened(item: Offer | BookDescription)
     +onOwnReviewsFound(reviews: IEnumerable<Review>)
+    +onWishListsFound(wishLists: IEnumerable<WishList>)
   }
   ScenarioFactory ..> IApplicationSubscriber
   ScenarioFactory ..> IScenario
@@ -171,7 +172,7 @@ package "Book" as BookPackage {
   class WishList {
     -bookDescriptions: List<BookDescription>
     +name: String {readOnly}
-    +userId: Int? {readOnly}
+    +userId: Int {readOnly}
     +getBooks(): IEnumerable<BookDescription>
     +addBookDescription(book: BookDescription)
     +removeBookDescription(book: BookDescription)
@@ -181,6 +182,7 @@ package "Book" as BookPackage {
     +getWishList(userId: Int, name: String): WishList
     +find(userId: Int, name: String): IEnumerable<WishList>
     +save(wishList: WishList)
+    +delete(wishList: WishList)
   }
   class Review {
     +id: Int {readOnly}

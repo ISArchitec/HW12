@@ -10,10 +10,15 @@ from account.sqlite_user_storage import SQLiteUserStorage
 from book import IReviewStorage, ModerationStatus
 from book.sqlite_book_storage import SQLiteBookStorage
 from book.sqlite_review_storage import SQLiteReviewStorage
+from book.sqlite_wish_list_storage import SQLiteWishListStorage
 from database import books, reviews as review_records
 from database.book_record import BookRecord
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.bootstrap import scenario_factory_builder
+
+
+def build_user_storage(reviews):
+    return SQLiteUserStorage(reviews, SQLiteWishListStorage(SQLiteBookStorage(reviews)))
 
 
 class ReviewStorageTest(unittest.TestCase):
@@ -79,7 +84,7 @@ class ReviewStorageTest(unittest.TestCase):
 
     def test_user_history_survives_reload_and_is_not_inherited_by_reused_account_name(self):
         reviews = SQLiteReviewStorage()
-        users = SQLiteUserStorage(reviews)
+        users = build_user_storage(reviews)
         book = SQLiteBookStorage(reviews).get_book_description(2)
         author = users.create_user("Лея", "hash")
         self.assertTrue(author.add_review("Текст", 1, book))
@@ -107,7 +112,7 @@ class ReviewStorageTest(unittest.TestCase):
                 "SELECT id, password_hash FROM users WHERE name = ?", ("Лея",)
             ).fetchone()
         factory.create("add_review", [str(user_id), "2", "Текст", "5"]).run()
-        users = SQLiteUserStorage(SQLiteReviewStorage())
+        users = build_user_storage(SQLiteReviewStorage())
         author = users.get_user_by_id(user_id)
         self.assertEqual((author.id, author.name, author.password_hash), (user_id, "Лея", stored_hash))
         review, = author.get_reviews()
@@ -130,7 +135,7 @@ class ReviewStorageTest(unittest.TestCase):
 
     def test_user_storage_initializes_empty_history_on_fresh_database_with_mock_review_storage(self):
         reviews = Mock(spec=IReviewStorage)
-        users = SQLiteUserStorage(reviews)
+        users = build_user_storage(reviews)
         created = users.create_user("Лея", "hash")
         reloaded = users.get_user_by_id(created.id)
         self.assertEqual((reloaded.id, reloaded.name, reloaded.get_reviews()), (created.id, "Лея", ()))
@@ -170,7 +175,7 @@ class ReviewStorageTest(unittest.TestCase):
         first = storage.get_review(101)
         storage.delete(first)
         reopened = SQLiteReviewStorage()
-        users = SQLiteUserStorage(reopened)
+        users = build_user_storage(reopened)
         author = users.create_user("Лея", "hash")
         self.assertEqual(author.id, first.user_id)
         book = SQLiteBookStorage(reopened).get_book_description(2)

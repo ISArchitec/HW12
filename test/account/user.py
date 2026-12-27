@@ -3,6 +3,8 @@ from unittest.mock import Mock
 
 from account import IUserStorage, User
 from book import BookDescription, IReviewStorage, ModerationStatus, Review
+from book.i_wish_list_storage import IWishListStorage
+from book.wish_list import WishList
 
 
 class UserTest(unittest.TestCase):
@@ -50,3 +52,73 @@ class UserTest(unittest.TestCase):
         user.add_review("Новый", 5, BookDescription(7, 42))
         self.assertEqual([review.id for review in user.get_reviews()], [9, 0])
         storage.get_review.assert_not_called()
+
+    def test_new_user_has_no_wish_lists(self):
+        self.assertEqual(User("Лея", 17).get_wish_lists(), ())
+
+    def test_get_wish_lists_keeps_initial_lazy_references(self):
+        storage = Mock(spec=IWishListStorage)
+        previous = WishList("Читаю", 17, storage=storage, books=None)
+        user = User("Лея", 17, wish_lists=[previous])
+        self.assertIs(user.get_wish_lists()[0], previous)
+        storage.get_wish_list.assert_not_called()
+
+    def test_initial_wish_lists_are_copied(self):
+        storage = Mock(spec=IWishListStorage)
+        previous = WishList("Читаю", 17, storage=storage)
+        initial = [previous]
+        user = User("Лея", 17, wish_lists=initial)
+        initial.clear()
+        self.assertEqual(user.get_wish_lists(), (previous,))
+
+    def test_create_wish_list_adds_supplied_object(self):
+        storage = Mock(spec=IWishListStorage)
+        wish_list = WishList("Читаю", 17, storage=storage)
+        user = User("Лея", 17)
+        self.assertTrue(user.create_wish_list(wish_list))
+        self.assertEqual(user.get_wish_lists(), (wish_list,))
+
+    def test_create_wish_list_rejects_duplicate_name(self):
+        storage = Mock(spec=IWishListStorage)
+        previous = WishList("Читаю", 17, storage=storage)
+        duplicate = WishList("Читаю", 17, storage=storage)
+        user = User("Лея", 17, wish_lists=[previous])
+        self.assertFalse(user.create_wish_list(duplicate))
+        self.assertEqual(user.get_wish_lists(), (previous,))
+
+    def test_create_wish_list_rejects_another_owner(self):
+        storage = Mock(spec=IWishListStorage)
+        wish_list = WishList("Читаю", 18, storage=storage)
+        user = User("Лея", 17)
+        self.assertFalse(user.create_wish_list(wish_list))
+        self.assertEqual(user.get_wish_lists(), ())
+
+    def test_get_wish_lists_returns_snapshot(self):
+        storage = Mock(spec=IWishListStorage)
+        user = User("Лея", 17)
+        snapshot = user.get_wish_lists()
+        wish_list = WishList("Читаю", 17, storage=storage)
+        user.create_wish_list(wish_list)
+        self.assertEqual(snapshot, ())
+        self.assertEqual(user.get_wish_lists(), (wish_list,))
+
+    def test_create_wish_list_leaves_persistence_to_application(self):
+        wish_list_storage = Mock(spec=IWishListStorage)
+        user_storage = Mock(spec=IUserStorage)
+        wish_list = WishList("Читаю", 17, storage=wish_list_storage)
+        User("Лея", 17, storage=user_storage).create_wish_list(wish_list)
+        wish_list_storage.save.assert_not_called()
+        user_storage.save.assert_not_called()
+
+    def test_constructor_rejects_wish_list_from_another_owner(self):
+        storage = Mock(spec=IWishListStorage)
+        foreign = WishList("Читаю", 18, storage=storage)
+        with self.assertRaises(ValueError):
+            User("Лея", 17, wish_lists=[foreign])
+
+    def test_constructor_rejects_duplicate_wish_list_names(self):
+        storage = Mock(spec=IWishListStorage)
+        first = WishList("Читаю", 17, storage=storage)
+        duplicate = WishList("Читаю", 17, storage=storage)
+        with self.assertRaises(ValueError):
+            User("Лея", 17, wish_lists=[first, duplicate])

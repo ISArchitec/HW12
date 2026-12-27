@@ -3,10 +3,12 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from application import IApplicationSubscriber
 from book import BookDescription, ModerationStatus, Review
+from book.wish_list import WishList
 from order import Offer
 from web_service.book_details_response import BookDetailsResponse
 from web_service.book_search_response import BookSearchResponse
 from web_service.own_reviews_response import OwnReviewsResponse
+from web_service.wish_lists_response import WishListsResponse
 
 
 def _average_rating(book: BookDescription) -> float | None:
@@ -25,6 +27,7 @@ class ApplicationSubscriber(IApplicationSubscriber):
         self._book_search_response = BookSearchResponse(())
         self._book_details_response: BookDetailsResponse | None = None
         self._own_reviews_response = OwnReviewsResponse(())
+        self._wish_lists_response = WishListsResponse(())
 
     @property
     def book_search_response(self) -> BookSearchResponse:
@@ -54,6 +57,25 @@ class ApplicationSubscriber(IApplicationSubscriber):
                 "book_description_id": review.book_description_id, "moderation_status": status.value,
             })
         self._own_reviews_response = OwnReviewsResponse(tuple(result))
+
+    @property
+    def wish_lists_response(self) -> WishListsResponse:
+        return self._wish_lists_response
+
+    def on_wish_lists_found(self, wish_lists: Iterable[WishList]) -> None:
+        self._wish_lists_response = WishListsResponse(tuple(
+            {
+                "name": wish_list.name,
+                "books": tuple(
+                    {
+                        "id": book.id, "title": book.title, "author": book.author,
+                        "category": book.category, "cover_file_name": book.cover_file_name,
+                    }
+                    for book in wish_list.get_books()
+                ),
+            }
+            for wish_list in wish_lists
+        ))
 
     @property
     def book_details_response(self) -> BookDetailsResponse:
