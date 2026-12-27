@@ -34,6 +34,7 @@ package Application {
   interface IApplicationSubscriber {
     +onBooksFound(books: IEnumerable<BookDescription>)
     +onBookOpened(item: Offer | BookDescription)
+    +onOwnReviewsFound(reviews: IEnumerable<Review>)
   }
   ScenarioFactory ..> IApplicationSubscriber
   ScenarioFactory ..> IScenario
@@ -200,6 +201,7 @@ package "Book" as BookPackage {
     +getReview(id: Int): Review
     +getReviewsFor(moderatorId: Int): IEnumerable<Review>
     +save(review: Review)
+    +delete(review: Review)
   }
   class ProfessionalReview {
     +id: Int {readOnly}

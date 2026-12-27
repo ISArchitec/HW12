@@ -31,6 +31,13 @@ class SQLiteReviewStorage(IReviewStorage):
         )
         review._id = reviews.save(record)
 
+    def delete(self, review: Review) -> None:
+        if review.user_id is None:
+            raise PermissionError("The review has no author")
+        if review.get_moderation_status() not in (ModerationStatus.NEW, ModerationStatus.DECLINED):
+            raise PermissionError("Only unpublished reviews can be deleted")
+        reviews.delete(review.id, review.user_id)
+
     def _for_books(self, ids: list[int]) -> dict[int, list[Review]]:
         grouped = {}
         for record in reviews.for_books(ids):

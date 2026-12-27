@@ -35,3 +35,12 @@ class ReviewTest(unittest.TestCase):
         for text, rating in ((None, 5), ("", 5), ("\u2003", 5), ("Отзыв", None)):
             with self.subTest(text=text, rating=rating), self.assertRaises(ValueError):
                 Review(3, text, rating, moderation_status=ModerationStatus.ACCEPTED)
+
+    def test_reading_status_first_loads_pending_or_declined_review_once(self):
+        for status in (ModerationStatus.NEW, ModerationStatus.DECLINED):
+            with self.subTest(status=status):
+                storage = Mock(spec=IReviewStorage)
+                storage.get_review.return_value = Review(9, "Отзыв", 5, 17, status)
+                review = Review(9, storage=storage)
+                self.assertEqual((review.get_moderation_status(), review.text, review.rating), (status, "Отзыв", 5))
+                storage.get_review.assert_called_once_with(9)

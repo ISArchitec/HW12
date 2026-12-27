@@ -1,8 +1,9 @@
 import json
 import unittest
 from decimal import Decimal
+from unittest.mock import Mock
 
-from book import BookDescription, ModerationStatus, Review
+from book import BookDescription, IReviewStorage, ModerationStatus, Review
 from order import Offer
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.book_details_response import BookDetailsResponse
@@ -67,3 +68,17 @@ class ApplicationSubscriberTest(unittest.TestCase):
         subscriber = ApplicationSubscriber()
         subscriber.on_books_found([BookDescription(7, 42, reviews=reviews)])
         self.assertEqual(subscriber.book_search_response.books[0]["rating"], 4.3)
+
+    def test_own_reviews_load_pending_review_once_without_exposing_author(self):
+        storage = Mock(spec=IReviewStorage)
+        storage.get_review.return_value = Review(9, "Отзыв", 5, 17, ModerationStatus.NEW)
+        subscriber = ApplicationSubscriber()
+        subscriber.on_own_reviews_found([Review(9, storage=storage)])
+        self.assertEqual(subscriber.own_reviews_response.reviews, (
+            {"id": 9, "text": "Отзыв", "rating": 5, "moderation_status": "New"},
+        ))
+        storage.get_review.assert_called_once_with(9)
+
+    def test_own_reviews_reject_missing_moderation_status(self):
+        with self.assertRaises(ValueError):
+            ApplicationSubscriber().on_own_reviews_found([Review(9, "Отзыв", 5, 17)])

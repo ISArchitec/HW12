@@ -135,3 +135,49 @@ class ReviewStorageTest(unittest.TestCase):
         reloaded = users.get_user_by_id(created.id)
         self.assertEqual((reloaded.id, reloaded.name, reloaded.get_reviews()), (created.id, "Лея", ()))
         reviews.get_review.assert_not_called()
+
+    def test_delete_rechecks_owner_and_moderation_status_after_loading(self):
+        storage = SQLiteReviewStorage()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.executemany(
+                "INSERT INTO reviews(id, book_description_id, user_id, text, rating) VALUES (?, 2, 42, 'Текст', 5)",
+                [(11,), (12,)],
+            )
+        previous_owner = storage.get_review(11)
+        pending = storage.get_review(12)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("UPDATE reviews SET user_id = 43 WHERE id = 11")
+            db.execute("UPDATE reviews SET moderation_status = 'Accepted' WHERE id = 12")
+        for review in (previous_owner, pending):
+            with self.subTest(review_id=review.id), self.assertRaises(PermissionError):
+                storage.delete(review)
+        self.assertEqual(storage.get_review(11).user_id, 43)
+        self.assertEqual(storage.get_review(12).get_moderation_status(), ModerationStatus.ACCEPTED)
+
+    def test_upgraded_database_does_not_reuse_deleted_highest_review_id_after_reopening_storage(self):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("""
+                CREATE TABLE reviews (
+                    id INTEGER PRIMARY KEY, book_description_id INTEGER NOT NULL, text TEXT, rating INTEGER,
+                    user_id INTEGER, moderation_status TEXT NOT NULL DEFAULT 'New', decline_reason TEXT
+                )
+            """)
+            db.execute("""
+                INSERT INTO reviews(id, book_description_id, text, rating, user_id)
+                VALUES (101, 2, 'Первый', 4, 1)
+            """)
+        storage = SQLiteReviewStorage()
+        first = storage.get_review(101)
+        storage.delete(first)
+        reopened = SQLiteReviewStorage()
+        users = SQLiteUserStorage(reopened)
+        author = users.create_user("Лея", "hash")
+        self.assertEqual(author.id, first.user_id)
+        book = SQLiteBookStorage(reopened).get_book_description(2)
+        author.add_review("Следующий", 5, book)
+        second, = author.get_reviews()
+        reopened.save(second)
+        self.assertGreater(second.id, first.id)
+        with self.assertRaises(KeyError):
+            reopened.delete(first)
+        self.assertEqual(reopened.get_review(second.id).text, "Следующий")

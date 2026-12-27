@@ -84,11 +84,23 @@
         <p id="session"></p>
         <div id="profile-actions">
           <button type="button" id="find-book">Найти книгу</button>
+          <button type="button" id="my-reviews">Мои отзывы</button>
           <button type="button" id="change-name">Сменить имя пользователя</button>
           <button type="button" id="change-password">Задать новый пароль</button>
           <button type="button" id="remove-account">Удалить учётную запись</button>
           <button type="button" id="logout">Выйти</button>
         </div>
+        <section id="personal-reviews" hidden>
+          <button type="button" id="reviews-to-profile">← Вернуться в профиль</button>
+          <div id="my-review-list" aria-live="polite"></div>
+        </section>
+        <template id="my-review-option">
+          <article class="review">
+            <div class="rating"></div>
+            <strong class="moderation-status"></strong>
+            <p></p>
+          </article>
+        </template>
         <form id="book-search" method="post" hidden>
           <label for="book-query">Название, автор или категория</label>
           <input type="search" id="book-query" name="name" placeholder="Слово или часть слова" required>

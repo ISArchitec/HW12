@@ -6,8 +6,10 @@ from application import IApplicationSubscriber, RegisterScenario, ScenarioFactor
 from application.add_review_scenario import AddReviewScenario
 from application.change_name_scenario import ChangeNameScenario
 from application.change_password_scenario import ChangePasswordScenario
+from application.delete_review_scenario import DeleteReviewScenario
 from application.login_scenario import LoginScenario
 from application.open_book_scenario import OpenBookScenario
+from application.own_reviews_scenario import OwnReviewsScenario
 from application.search_books_scenario import SearchBooksScenario
 from book import IBookStorage, IReviewStorage
 from order import IOfferStorage
@@ -57,3 +59,7 @@ class ScenarioFactoryTest(unittest.TestCase):
     def test_rejects_unknown_command(self):
         with self.assertRaises(ValueError):
             self.factory.create("unknown", ["Лея", "secret"])
+
+    def test_creates_own_reviews_and_delete_review_scenarios(self):
+        self.assertIsInstance(self.factory.create("own_reviews", ["42"]), OwnReviewsScenario)
+        self.assertIsInstance(self.factory.create("delete_review", ["42", "11"]), DeleteReviewScenario)

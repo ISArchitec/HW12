@@ -115,7 +115,7 @@ button span { position: absolute; right: 20px; font-size: 24px; }
   margin-top: 8px;
   font-size: 15px;
 }
-#switch-mode, #cancel-edit, #back-to-profile {
+#switch-mode, #cancel-edit, #back-to-profile, #reviews-to-profile {
   height: 44px;
   font-weight: 600;
   text-decoration: underline;
@@ -206,6 +206,13 @@ body.reading { display: block; }
 #reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 20px; }
 .review { padding: 8px 24px 24px; border-radius: 14px; background: #fffefa; border: 1px solid #d6d5c6; }
 .review a { display: inline-block; margin-top: 18px; font-weight: 600; color: inherit; text-underline-offset: 4px; }
+#my-review-list { display: grid; gap: 16px; margin-top: 16px; overflow-wrap: anywhere; }
+#my-review-list .review { padding: 20px; }
+#my-review-list .rating { display: inline-block; margin-right: 12px; }
+#my-review-list p { white-space: pre-wrap; }
+.delete-review { height: 44px; margin-top: 8px; padding: 0; color: #a03216; font-weight: 600; }
+.delete-review:hover { text-decoration: underline; }
+.delete-review:disabled { opacity: .6; cursor: wait; }
 #review-form { max-width: 760px; margin: 40px auto 0; }
 #review-form textarea, #review-form select { width: 100%; margin: 8px 0 18px; font: inherit; }
 #review-form textarea { resize: vertical; }

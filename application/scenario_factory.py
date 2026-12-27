@@ -2,6 +2,8 @@ from collections.abc import Callable
 
 from account import IUserStorage
 from application.add_review_scenario import AddReviewScenario
+from application.delete_review_scenario import DeleteReviewScenario
+from application.own_reviews_scenario import OwnReviewsScenario
 from application.change_name_scenario import ChangeNameScenario
 from application.change_password_scenario import ChangePasswordScenario
 from application.i_application_subscriber import IApplicationSubscriber
@@ -46,5 +48,9 @@ class ScenarioFactory:
                 return OpenBookScenario(self._books, self._offers, parameters, self._subscriber)
             case "add_review":
                 return AddReviewScenario(self._books, self._users, self._reviews, parameters)
+            case "own_reviews":
+                return OwnReviewsScenario(self._users, parameters, self._subscriber)
+            case "delete_review":
+                return DeleteReviewScenario(self._users, self._reviews, parameters)
             case _:
                 raise ValueError("Unknown command")

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler
@@ -16,6 +17,7 @@ from web_service.credentials_request import CredentialsRequest
 from web_service.error_response import ErrorResponse
 from web_service.health_response import HealthResponse
 from web_service.image_response import ImageResponse
+from web_service.own_reviews_response import OwnReviewsResponse
 from web_service.profile_change_request import ProfileChangeRequest
 from web_service.registration_response import RegistrationResponse
 from web_service.review_request import ReviewRequest
@@ -66,7 +68,7 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _respond(
         self,
         code: int,
-        payload: BookDetailsResponse | BookSearchResponse | ImageResponse | RegistrationResponse | SessionResponse | ErrorResponse | HealthResponse | None = None,
+        payload: BookDetailsResponse | BookSearchResponse | ImageResponse | OwnReviewsResponse | RegistrationResponse | SessionResponse | ErrorResponse | HealthResponse | None = None,
         *,
         cookie: str | None = None,
     ):
@@ -81,7 +83,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.send_header("Vary", "Origin")
         self.send_header("Cache-Control", "no-store")
         if code == 204:
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
         else:
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -92,11 +94,23 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path not in ("/register", "/login", "/logout", *book_paths, "/session", "/health", *profile_commands):
+        if self.path not in ("/register", "/login", "/logout", *book_paths, "/session", "/health", "/profile/reviews", *profile_commands) and not self.path.startswith("/profile/reviews/"):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         self._respond(204)
 
     def do_GET(self):
+        if self.path == "/profile/reviews":
+            try:
+                with self._transaction(write=False):
+                    user_id = session_user_id(self.headers.get("Cookie", ""))
+                    if user_id is None or self._load_user_name(user_id) is None:
+                        return self._respond(401, ErrorResponse("Нет активного сеанса."))
+                    self._factory.create("own_reviews", [str(user_id)]).run()
+            except PermissionError:
+                return self._respond(401, ErrorResponse("Нет активного сеанса."))
+            except OSError:
+                return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
+            return self._respond(200, self._subscriber.own_reviews_response)
         if self.path.startswith("/images/"):
             name = unquote(self.path[len("/images/"):])
             if not name or name in (".", "..") or "/" in name or "\\" in name:
@@ -126,6 +140,29 @@ class RequestHandler(BaseHTTPRequestHandler):
         if self.path != "/health":
             return self._respond(404, ErrorResponse("Адрес не найден."))
         self._respond(200, HealthResponse("ok"))
+
+    def do_DELETE(self):
+        if not self.path.startswith("/profile/reviews/"):
+            return self._respond(404, ErrorResponse("Адрес не найден."))
+        match = re.fullmatch(r"/profile/reviews/([0-9]+)", self.path)
+        if match is None or len(match[1]) > 19 or not 0 < int(match[1]) < 2**63:
+            return self._respond(400, ErrorResponse("Укажите номер отзыва."))
+        origin = self.headers.get("Origin")
+        if origin and origin not in ui_origins:
+            return self._respond(403, ErrorResponse("Недопустимый источник запроса."))
+        try:
+            with self._transaction(write=True):
+                user_id = session_user_id(self.headers.get("Cookie", ""))
+                if user_id is None or self._load_user_name(user_id) is None:
+                    return self._respond(401, ErrorResponse("Нет активного сеанса."))
+                self._factory.create("delete_review", [str(user_id), match[1]]).run()
+        except KeyError:
+            return self._respond(404, ErrorResponse("Отзыв не найден."))
+        except PermissionError:
+            return self._respond(403, ErrorResponse("Этот отзыв нельзя удалить."))
+        except OSError:
+            return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
+        return self._respond(200, RegistrationResponse("Отзыв удалён."))
 
     def do_POST(self):
         if self.path not in ("/register", "/login", "/logout", *book_paths, *profile_commands):

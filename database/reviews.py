@@ -31,6 +31,22 @@ def initialize() -> None:
         """)
         db.execute("CREATE INDEX IF NOT EXISTS reviews_by_book ON reviews(book_description_id, moderation_status)")
         db.execute("CREATE INDEX IF NOT EXISTS reviews_by_user ON reviews(user_id)")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS review_sequence (
+                singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                last_id INTEGER NOT NULL
+            )
+        """)
+        db.execute("""
+            INSERT OR IGNORE INTO review_sequence (singleton, last_id)
+            SELECT 1, COALESCE(MAX(id), 0) FROM reviews
+        """)
+        db.execute("""
+            CREATE TRIGGER IF NOT EXISTS advance_review_sequence AFTER INSERT ON reviews
+            BEGIN
+                UPDATE review_sequence SET last_id = MAX(last_id, NEW.id);
+            END
+        """)
         if existing:
             return
         db.executemany(
@@ -99,8 +115,8 @@ def save(record: ReviewRecord) -> int:
     with _connection() as db:
         row = db.execute(
             """
-            INSERT INTO reviews (book_description_id, text, rating, user_id, moderation_status)
-            SELECT ?, ?, ?, ?, 'New'
+            INSERT INTO reviews (id, book_description_id, text, rating, user_id, moderation_status)
+            SELECT last_id + 1, ?, ?, ?, ?, 'New' FROM review_sequence
             WHERE EXISTS (SELECT 1 FROM book_descriptions WHERE id = ?)
               AND EXISTS (SELECT 1 FROM users WHERE id = ?)
             RETURNING id
@@ -111,3 +127,15 @@ def save(record: ReviewRecord) -> int:
         if row is None:
             raise KeyError("Unknown book or author")
         return row[0]
+
+
+def delete(review_id: int, user_id: int) -> None:
+    with _connection() as db:
+        result = db.execute(
+            "DELETE FROM reviews WHERE id = ? AND user_id = ? AND moderation_status IN ('New', 'Declined')",
+            (review_id, user_id),
+        )
+        if result.rowcount == 0:
+            if db.execute("SELECT 1 FROM reviews WHERE id = ?", (review_id,)).fetchone() is None:
+                raise KeyError(review_id)
+            raise PermissionError("Only the author's unpublished review can be deleted")

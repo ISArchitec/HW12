@@ -2,10 +2,11 @@ from collections.abc import Iterable
 from decimal import Decimal, ROUND_HALF_UP
 
 from application import IApplicationSubscriber
-from book import BookDescription, ModerationStatus
+from book import BookDescription, ModerationStatus, Review
 from order import Offer
 from web_service.book_details_response import BookDetailsResponse
 from web_service.book_search_response import BookSearchResponse
+from web_service.own_reviews_response import OwnReviewsResponse
 
 
 def _average_rating(book: BookDescription) -> float | None:
@@ -23,6 +24,7 @@ class ApplicationSubscriber(IApplicationSubscriber):
     def __init__(self):
         self._book_search_response = BookSearchResponse(())
         self._book_details_response: BookDetailsResponse | None = None
+        self._own_reviews_response = OwnReviewsResponse(())
 
     @property
     def book_search_response(self) -> BookSearchResponse:
@@ -36,6 +38,22 @@ class ApplicationSubscriber(IApplicationSubscriber):
             }
             for book in books
         ))
+
+    @property
+    def own_reviews_response(self) -> OwnReviewsResponse:
+        return self._own_reviews_response
+
+    def on_own_reviews_found(self, reviews: Iterable[Review]) -> None:
+        result = []
+        for review in reviews:
+            status = review.get_moderation_status()
+            if status is None:
+                raise ValueError("A saved review requires a moderation status")
+            result.append({
+                "id": review.id, "text": review.text, "rating": review.rating,
+                "moderation_status": status.value,
+            })
+        self._own_reviews_response = OwnReviewsResponse(tuple(result))
 
     @property
     def book_details_response(self) -> BookDetailsResponse:

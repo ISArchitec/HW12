@@ -39,3 +39,18 @@ class SQLiteReviewStorageTest(unittest.TestCase):
         with self.assertRaises(OSError):
             self.storage.save(review)
         self.assertEqual(review.id, 0)
+
+    @patch("database.reviews.delete")
+    def test_delete_supplies_review_and_author_ids_for_unpublished_review(self, delete):
+        for state in (ModerationStatus.NEW, ModerationStatus.DECLINED):
+            with self.subTest(state=state):
+                delete.reset_mock()
+                self.storage.delete(Review(11, "Текст", 5, 42, state))
+                delete.assert_called_once_with(11, 42)
+
+    @patch("database.reviews.delete")
+    def test_delete_rejects_missing_author_or_status_and_published_reviews(self, delete):
+        for author, state in ((None, ModerationStatus.NEW), (42, None), (42, ModerationStatus.ACCEPTED)):
+            with self.subTest(author=author, state=state), self.assertRaises(PermissionError):
+                self.storage.delete(Review(11, "Текст", 5, author, state))
+        delete.assert_not_called()
