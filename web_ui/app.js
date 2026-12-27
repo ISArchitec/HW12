@@ -7,7 +7,7 @@
  * @typedef {{id: number, title: string|null, author: string|null, category: string|null, cover_file_name: string|null, rating: number|null}} Book
  * @typedef {{books: Book[]}} SearchResponse
  * @typedef {{id: number, text: string, rating: number}} Review
- * @typedef {Review & {moderation_status: string}} PersonalReview
+ * @typedef {Review & {moderation_status: string, book_description_id: number|null}} PersonalReview
  * @typedef {Book & {price: string|null, has_offer: boolean, reviews: Review[]}} BookDetails
  * @typedef {{error: string}} ErrorResponse
  */
@@ -63,8 +63,10 @@ const backToBook = document.querySelector("#back-to-book");
 const backToResults = document.querySelector("#back-to-results");
 const bookDetails = document.querySelector("#book-details");
 const bookTitle = document.querySelector("#book-title");
+const bookOwnReviews = document.querySelector("#book-own-reviews");
 
 let routeRequest;
+let ownBookReviewsRequest;
 let openedBook;
 let reviewDraftBookId;
 let login = false;
@@ -277,6 +279,7 @@ reviewForm.addEventListener("submit", async event => {
     return;
   }
   feedback.textContent = result.message;
+  await showOwnBookReviews(bookId);
 });
 
 function showReview(book, reviewId) {
@@ -310,38 +313,72 @@ async function showPersonalReviews() {
   myReviewList.textContent = "";
   if (!result) return;
 
-  const statuses = { New: "На модерации", Accepted: "Опубликован", Declined: "Отклонён" };
   const emptyList = "У вас пока нет отзывов.";
   if (!result.reviews.length) myReviewList.textContent = emptyList;
   for (const review of result.reviews) {
-    const item = document.querySelector("#my-review-option").content.cloneNode(true);
-    item.querySelector(".rating").textContent = ratingText(review.rating);
-    item.querySelector(".moderation-status").textContent = statuses[review.moderation_status] || "Статус неизвестен";
-    item.querySelector("p").textContent = review.text;
-    if (review.moderation_status === "New" || review.moderation_status === "Declined") {
-      const card = item.querySelector(".review");
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "delete-review";
-      remove.textContent = "Удалить";
-      remove.addEventListener("click", async () => {
-        if (!Number.isSafeInteger(review.id)) return showError("Браузер не может точно передать номер отзыва.");
-        const buttons = myReviewList.querySelectorAll(".delete-review");
-        const response = await sendRequest("/profile/reviews/" + review.id, { method: "DELETE" }, buttons, signal);
-        if (!response || signal.aborted) return;
-        card.remove();
-        if (!myReviewList.childElementCount) myReviewList.textContent = emptyList;
-        message.textContent = response.message;
-      });
-      card.append(remove);
-    }
-    myReviewList.append(item);
+    appendPersonalReview(myReviewList, review, signal, emptyList, true);
+  }
+}
+
+function appendPersonalReview(list, review, signal, emptyList, linkToBook) {
+  const statuses = { New: "На модерации", Accepted: "Опубликован", Declined: "Отклонён" };
+  const item = document.querySelector("#my-review-option").content.cloneNode(true);
+  const card = item.querySelector(".review");
+  item.querySelector(".rating").textContent = ratingText(review.rating);
+  item.querySelector(".moderation-status").textContent = statuses[review.moderation_status] || "Статус неизвестен";
+  item.querySelector("p").textContent = review.text;
+  if (linkToBook && Number.isSafeInteger(review.book_description_id) && review.book_description_id > 0) {
+    const link = document.createElement("a");
+    link.href = "#book/" + review.book_description_id;
+    link.textContent = "К книге № " + review.book_description_id;
+    card.append(link);
+  }
+  if (review.moderation_status === "New" || review.moderation_status === "Declined") {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "delete-review";
+    remove.textContent = "Удалить";
+    remove.addEventListener("click", async () => {
+      if (!Number.isSafeInteger(review.id)) return showError("Браузер не может точно передать номер отзыва.");
+      const buttons = list.querySelectorAll(".delete-review");
+      const response = await sendRequest("/profile/reviews/" + review.id, { method: "DELETE" }, buttons, signal);
+      if (!response || signal.aborted) return;
+      card.remove();
+      if (!list.childElementCount) list.textContent = emptyList;
+      message.textContent = response.message;
+    });
+    card.append(remove);
+  }
+  list.append(item);
+}
+
+async function showOwnBookReviews(bookId) {
+  ownBookReviewsRequest?.abort();
+  ownBookReviewsRequest = new AbortController();
+  const { signal } = ownBookReviewsRequest;
+  bookOwnReviews.textContent = "Загружаем ваши отзывы…";
+  const result = await sendRequest("/profile/reviews?book_id=" + bookId, {
+    method: "GET", cache: "no-store",
+  }, [], signal, false);
+  if (signal.aborted || bookDetails.hidden || Number(reader.dataset.book) !== bookId) return;
+  if (!result) {
+    bookOwnReviews.textContent = "Не удалось загрузить ваши отзывы.";
+    return;
+  }
+  const unpublished = result.reviews.filter(review =>
+    review.moderation_status === "New" || review.moderation_status === "Declined");
+  const emptyList = "Здесь пока нет неопубликованных отзывов.";
+  bookOwnReviews.textContent = unpublished.length ? "" : emptyList;
+  for (const review of unpublished) {
+    appendPersonalReview(bookOwnReviews, review, signal, emptyList, false);
   }
 }
 
 async function renderRoute() {
   routeRequest?.abort();
   routeRequest = null;
+  ownBookReviewsRequest?.abort();
+  ownBookReviewsRequest = null;
   const route = /^#book\/(\d+)(?:\/review\/(\d+))?$/.exec(location.hash);
   if (location.hash === "#my-reviews") return showPersonalReviews();
   if (!personalReviews.hidden) {
@@ -380,6 +417,8 @@ async function renderRoute() {
   reader.dataset.book = route[1];
   backToBook.hidden = !route[2];
   backToResults.hidden = Boolean(route[2]);
+  backToResults.textContent = history.state?.from === "#my-reviews"
+    ? "← К моим отзывам" : "← К результатам поиска";
   setHeading(route[2] ? "Отзыв о книге" : "Карточка книги");
   window.scrollTo(0, 0);
   const id = Number(route[1]);
@@ -393,20 +432,25 @@ async function renderRoute() {
     openedBook = book;
   }
   if (route[2]) showReview(openedBook, Number(route[2]));
-  else showBook(openedBook);
+  else {
+    showBook(openedBook);
+    await showOwnBookReviews(id);
+  }
 }
 
 profile.addEventListener("click", event => {
   const link = event.target.closest('a[href^="#book/"]');
   if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (reader.hidden) history.replaceState({ query: query.value }, "", location.href);
+  if (reader.hidden && personalReviews.hidden) history.replaceState({ query: query.value }, "", location.href);
   history.pushState({ from: location.hash }, "", link.hash);
   renderRoute();
 });
 
 function goBack() {
-  const target = !personalReviews.hidden || backToBook.hidden ? "" : "#book/" + reader.dataset.book;
+  const target = !personalReviews.hidden ? ""
+    : !backToBook.hidden ? "#book/" + reader.dataset.book
+    : history.state?.from === "#my-reviews" ? "#my-reviews" : "";
   if (history.state?.from === target) return history.back();
   history.replaceState(null, "", location.pathname + target);
   renderRoute();
@@ -470,10 +514,10 @@ function post(path, request, buttons, signal) {
   }, buttons, signal);
 }
 
-async function sendRequest(path, options, buttons, signal) {
+async function sendRequest(path, options, buttons, signal, clearMessage = true) {
   for (const button of buttons) button.disabled = true;
   sessionCheck = null;
-  message.textContent = "";
+  if (clearMessage) message.textContent = "";
   if (online) connection.textContent = "";
   const timeout = AbortSignal.timeout(10000);
   try {
@@ -494,7 +538,7 @@ async function sendRequest(path, options, buttons, signal) {
       showError(result.error || "Не удалось выполнить запрос.");
       return;
     }
-    message.classList.remove("error");
+    if (clearMessage) message.classList.remove("error");
     return result;
   } catch {
     if (!signal?.aborted) updateConnection(false);

@@ -206,10 +206,11 @@ body.reading { display: block; }
 #reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 20px; }
 .review { padding: 8px 24px 24px; border-radius: 14px; background: #fffefa; border: 1px solid #d6d5c6; }
 .review a { display: inline-block; margin-top: 18px; font-weight: 600; color: inherit; text-underline-offset: 4px; }
-#my-review-list { display: grid; gap: 16px; margin-top: 16px; overflow-wrap: anywhere; }
-#my-review-list .review { padding: 20px; }
-#my-review-list .rating { display: inline-block; margin-right: 12px; }
-#my-review-list p { white-space: pre-wrap; }
+#my-review-list, #book-own-reviews { display: grid; gap: 16px; margin-top: 16px; overflow-wrap: anywhere; }
+#book-own-reviews { grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); }
+#my-review-list .review, #book-own-reviews .review { min-width: 0; padding: 20px; }
+#my-review-list .rating, #book-own-reviews .rating { display: inline-block; margin-right: 12px; }
+#my-review-list p, #book-own-reviews p { white-space: pre-wrap; }
 .delete-review { height: 44px; margin-top: 8px; padding: 0; color: #a03216; font-weight: 600; }
 .delete-review:hover { text-decoration: underline; }
 .delete-review:disabled { opacity: .6; cursor: wait; }

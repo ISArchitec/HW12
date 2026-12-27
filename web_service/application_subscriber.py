@@ -51,7 +51,7 @@ class ApplicationSubscriber(IApplicationSubscriber):
                 raise ValueError("A saved review requires a moderation status")
             result.append({
                 "id": review.id, "text": review.text, "rating": review.rating,
-                "moderation_status": status.value,
+                "book_description_id": review.book_description_id, "moderation_status": status.value,
             })
         self._own_reviews_response = OwnReviewsResponse(tuple(result))
 

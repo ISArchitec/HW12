@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, unquote
 
 from application import IApplicationSubscriber, ScenarioFactory
 from web_service.application_subscriber import ApplicationSubscriber
@@ -99,13 +99,28 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._respond(204)
 
     def do_GET(self):
-        if self.path == "/profile/reviews":
+        path, separator, query = self.path.partition("?")
+        if path == "/profile/reviews":
+            book_id = None
+            if separator:
+                try:
+                    if len(query) > 100:
+                        raise ValueError("Query is too long")
+                    filters = parse_qsl(query, keep_blank_values=True, max_num_fields=1)
+                    if len(filters) != 1 or filters[0][0] != "book_id":
+                        raise ValueError("Expected one book ID")
+                    book_id = filters[0][1]
+                    if len(book_id) > 19 or not book_id.isascii() or not book_id.isdecimal() or not 0 < int(book_id) < 2**63:
+                        raise ValueError("Invalid book ID")
+                except ValueError:
+                    return self._respond(400, ErrorResponse("Укажите номер книги."))
             try:
                 with self._transaction(write=False):
                     user_id = session_user_id(self.headers.get("Cookie", ""))
                     if user_id is None or self._load_user_name(user_id) is None:
                         return self._respond(401, ErrorResponse("Нет активного сеанса."))
-                    self._factory.create("own_reviews", [str(user_id)]).run()
+                    parameters = [str(user_id), book_id] if book_id is not None else [str(user_id)]
+                    self._factory.create("own_reviews", parameters).run()
             except PermissionError:
                 return self._respond(401, ErrorResponse("Нет активного сеанса."))
             except OSError:

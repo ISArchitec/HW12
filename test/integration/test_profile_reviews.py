@@ -47,13 +47,55 @@ class ProfileReviewsTest(ApiTestCase):
                     db.execute("UPDATE reviews SET moderation_status = ? WHERE id = ?", (state, review_id))
             expected.append({
                 "id": review_id, "text": text, "rating": rating,
-                "moderation_status": state,
+                "moderation_status": state, "book_description_id": book_id,
             })
         self.assertCountEqual(self.history(author), expected)
         self.assertEqual([review["text"] for review in self.history(other)], ["Чужой отзыв"])
         self.stop_api(self.api)
         self.start_api()
         self.assertCountEqual(self.history(self.sign_in("Лея")), expected)
+
+    def test_book_filter_returns_only_own_reviews_in_all_states(self):
+        self.register("Лея", "old")
+        self.register("Хан", "old")
+        author = self.sign_in("Лея")
+        other = self.sign_in("Хан")
+        review_ids = {state: self.create_review(author, state) for state in ("New", "Accepted", "Declined")}
+        self.assertEqual(self.submit(author, {"id": 3, "text": "Другая книга", "rating": 5}), 201)
+        self.assertEqual(self.submit(other, {"id": 2, "text": "Чужой отзыв", "rating": 5}), 201)
+        status, _, body = self.request("GET", "/profile/reviews?book_id=2", Cookie=author)
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {"reviews": [
+            {"id": review_ids[state], "text": f"Отзыв {state}", "rating": 4,
+             "moderation_status": state, "book_description_id": 2}
+            for state in ("New", "Accepted", "Declined")
+        ]})
+
+    def test_book_filter_returns_empty_when_only_another_user_reviewed_it(self):
+        self.register("Лея", "old")
+        self.register("Хан", "old")
+        author = self.sign_in("Лея")
+        other = self.sign_in("Хан")
+        self.assertEqual(self.submit(author, {"id": 2, "text": "Моя другая книга", "rating": 5}), 201)
+        self.assertEqual(self.submit(other, {"id": 3, "text": "Чужая книга", "rating": 5}), 201)
+        status, _, body = self.request("GET", "/profile/reviews?book_id=3", Cookie=author)
+        self.assertEqual((status, body), (200, {"reviews": []}))
+
+    def test_book_filter_requires_active_session(self):
+        path = "/profile/reviews?book_id=2"
+        self.assertEqual(self.request("GET", path)[0], 401)
+        self.assertEqual(self.request("GET", path, Cookie="session=invalid")[0], 401)
+
+    def test_book_filter_rejects_malformed_query_parameters(self):
+        self.register("Лея", "old")
+        cookie = self.sign_in("Лея")
+        for query in (
+            "book_id", "book_id=", "book_id=x", "book_id=0", "book_id=-1",
+            f"book_id={2**63}", "book_id=" + "9" * 4301,
+            "book_id=2&book_id=3", "unknown=2", "book_id=2&unknown=3",
+        ):
+            with self.subTest(query=query[:35]):
+                self.assertEqual(self.request("GET", "/profile/reviews?" + query, Cookie=cookie)[0], 400)
 
     def test_removed_account_history_is_not_inherited_by_reused_name(self):
         self.register("Лея", "old")

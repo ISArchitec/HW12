@@ -187,6 +187,7 @@ package "Book" as BookPackage {
     +text: String? {readOnly}
     +rating: Int? {readOnly} {1 <= rating <= 5}
     +userId: Int? {readOnly}
+    +bookDescriptionId: Int? {readOnly}
     -moderationStatus: ModerationStatus?
     +getModerationStatus(): ModerationStatus?
     +decline(reason: String)

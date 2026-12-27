@@ -31,6 +31,32 @@ class ReviewTest(unittest.TestCase):
         )
         storage.get_review.assert_called_once_with(3)
 
+    def test_book_description_id_returns_known_book(self):
+        review = Review(9, book_description_id=42)
+        self.assertEqual(review.book_description_id, 42)
+
+    def test_known_book_description_id_does_not_load_storage(self):
+        storage = Mock(spec=IReviewStorage)
+        review = Review(9, book_description_id=42, storage=storage)
+        self.assertEqual(review.book_description_id, 42)
+        storage.get_review.assert_not_called()
+
+    def test_book_description_id_loads_reference_once(self):
+        storage = Mock(spec=IReviewStorage)
+        storage.get_review.return_value = Review(9, book_description_id=42)
+        review = Review(9, storage=storage)
+        self.assertEqual((review.book_description_id, review.book_description_id), (42, 42))
+        storage.get_review.assert_called_once_with(9)
+
+    def test_book_description_id_can_be_missing_on_incomplete_review(self):
+        review = Review(9)
+        self.assertIsNone(review.book_description_id)
+
+    def test_book_description_id_is_read_only(self):
+        review = Review(9, book_description_id=42)
+        with self.assertRaises(AttributeError):
+            review.book_description_id = 43
+
     def test_accepted_review_requires_text_and_rating(self):
         for text, rating in ((None, 5), ("", 5), ("\u2003", 5), ("Отзыв", None)):
             with self.subTest(text=text, rating=rating), self.assertRaises(ValueError):

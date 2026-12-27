@@ -37,6 +37,12 @@ class Review:
         return self._id
 
     @property
+    def book_description_id(self) -> int | None:
+        if self._book_description_id is None:
+            self._load()
+        return self._book_description_id
+
+    @property
     def text(self) -> str | None:
         if self._text is None:
             self._load()

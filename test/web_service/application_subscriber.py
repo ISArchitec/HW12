@@ -71,13 +71,33 @@ class ApplicationSubscriberTest(unittest.TestCase):
 
     def test_own_reviews_load_pending_review_once_without_exposing_author(self):
         storage = Mock(spec=IReviewStorage)
-        storage.get_review.return_value = Review(9, "Отзыв", 5, 17, ModerationStatus.NEW)
+        storage.get_review.return_value = Review(9, "Отзыв", 5, 17, ModerationStatus.NEW, book_description_id=42)
         subscriber = ApplicationSubscriber()
         subscriber.on_own_reviews_found([Review(9, storage=storage)])
         self.assertEqual(subscriber.own_reviews_response.reviews, (
-            {"id": 9, "text": "Отзыв", "rating": 5, "moderation_status": "New"},
+            {"id": 9, "text": "Отзыв", "rating": 5, "moderation_status": "New", "book_description_id": 42},
         ))
         storage.get_review.assert_called_once_with(9)
+
+    def test_own_reviews_json_keeps_order_and_only_public_fields(self):
+        reviews = [
+            Review(13, "Первый", 2, 17, ModerationStatus.DECLINED, book_description_id=8),
+            Review(11, "Второй", 5, 17, ModerationStatus.ACCEPTED, book_description_id=7),
+        ]
+        subscriber = ApplicationSubscriber()
+        subscriber.on_own_reviews_found(reviews)
+        self.assertEqual(json.loads(subscriber.own_reviews_response.to_json()), {"reviews": [
+            {"id": 13, "text": "Первый", "rating": 2, "moderation_status": "Declined", "book_description_id": 8},
+            {"id": 11, "text": "Второй", "rating": 5, "moderation_status": "Accepted", "book_description_id": 7},
+        ]})
+
+    def test_own_review_without_book_reference_has_null_book_id(self):
+        subscriber = ApplicationSubscriber()
+        subscriber.on_own_reviews_found([Review(9, "Черновик", 3, 17, ModerationStatus.NEW)])
+        self.assertEqual(subscriber.own_reviews_response.reviews, ({
+            "id": 9, "text": "Черновик", "rating": 3,
+            "moderation_status": "New", "book_description_id": None,
+        },))
 
     def test_own_reviews_reject_missing_moderation_status(self):
         with self.assertRaises(ValueError):

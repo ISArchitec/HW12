@@ -29,7 +29,7 @@ rectangle "Магазин книг" {
   usecase "6. Открыть карточку\nкниги" as Details
   usecase "7. Прочитать отзыв" as Read
   usecase "8. Оставить отзыв\nи оценку" as Review
-  usecase "34. Посмотреть свои\nотзывы" as OwnReviews
+  usecase "34. Посмотреть свои\nотзывы: все или по книге" as OwnReviews
   usecase "35. Удалить\nнеопубликованный отзыв" as DeleteOwnReview
   usecase "9. Вести списки\nжеланий" as Wishlist
   usecase "10. Оставить обращение\nв поддержку" as Request
