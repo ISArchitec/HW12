@@ -127,10 +127,10 @@ class RegistrationTest(ApiTestCase):
                 scenario.run()
         self.assertEqual(self.users(), [])
 
-    def test_public_scenario_registers_without_returning_user(self):
+    def test_public_scenario_registers_and_returns_success_message(self):
         with patch.dict(os.environ, DB_PATH=str(self.database)):
             scenario = build_scenario_factory().create("register", ["Финн", "book secret"])
-            self.assertIsNone(scenario.run())
+            self.assertEqual(scenario.run(), "Учётная запись создана.")
         self.assertEqual([name for name, _ in self.users()], ["Финн"])
 
 

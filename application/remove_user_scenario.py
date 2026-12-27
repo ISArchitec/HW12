@@ -13,6 +13,7 @@ class RemoveUserScenario(IScenario):
         self._users = users
         self._load_password_hash = load_password_hash
 
-    def run(self) -> None:
+    def run(self) -> str:
         user = verify_credentials(self._users, self._load_password_hash, self._name, self._password)
         user.remove()
+        return "Учётная запись удалена."

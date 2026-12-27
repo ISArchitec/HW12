@@ -22,7 +22,7 @@ class AddReviewScenario(IScenario):
         self._users = users
         self._reviews = reviews
 
-    def run(self) -> None:
+    def run(self) -> str:
         user = self._users.get_user_by_id(self._user_id)
         if user is None:
             raise PermissionError("User not found")
@@ -30,3 +30,4 @@ class AddReviewScenario(IScenario):
         if not user.add_review(self._text, self._rating, book):
             raise ValueError("Invalid review")
         self._reviews.save(user.get_reviews()[-1])
+        return "Отзыв отправлен на проверку."

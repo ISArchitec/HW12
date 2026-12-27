@@ -13,7 +13,7 @@ class DeleteReviewScenario(IScenario):
         self._users = users
         self._reviews = reviews
 
-    def run(self) -> None:
+    def run(self) -> str:
         if self._users.get_user_by_id(self._user_id) is None:
             raise PermissionError("User not found")
         review = self._reviews.get_review(self._review_id)
@@ -22,3 +22,4 @@ class DeleteReviewScenario(IScenario):
         ):
             raise PermissionError("Review cannot be deleted")
         self._reviews.delete(review)
+        return "Отзыв удалён."

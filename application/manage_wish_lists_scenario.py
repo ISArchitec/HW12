@@ -46,7 +46,7 @@ class ManageWishListsScenario(IScenario):
         self._books = books
         self._subscriber = subscriber
 
-    def run(self) -> None:
+    def run(self) -> str | None:
         user = self._users.get_user_by_id(self._user_id)
         if user is None:
             raise PermissionError("User not found")
@@ -58,16 +58,17 @@ class ManageWishListsScenario(IScenario):
             if not user.create_wish_list(wish_list):
                 raise FileExistsError("Wish list already exists")
             self._users.save(user)
-            return
+            return "Список создан."
         wish_list = next((item for item in user.get_wish_lists() if item.name == self._name), None)
         if wish_list is None:
             raise KeyError(self._name)
         if self._action == "delete":
             wish_list.remove()
-            return
+            return "Список удалён."
         book = BookDescription(self._book_id, storage=self._books)
         if self._action == "add":
             wish_list.add_book_description(book)
         else:
             wish_list.remove_book_description(book)
         self._wish_lists.save(wish_list)
+        return "Книга добавлена в список." if self._action == "add" else "Книга удалена из списка."

@@ -22,7 +22,7 @@ class AddToCartScenario(IScenario):
         self._offers = offers
         self._carts = carts
 
-    def run(self) -> None:
+    def run(self) -> str:
         user = self._users.get_user_by_id(self._user_id)
         if user is None:
             raise PermissionError("User not found")
@@ -40,3 +40,4 @@ class AddToCartScenario(IScenario):
             cart = Cart(user.id, storage=self._carts)
         cart.add_offer(offer, self._quantity)
         self._carts.save(cart)
+        return "Книга добавлена в корзину."

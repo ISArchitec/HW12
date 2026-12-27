@@ -10,7 +10,8 @@ class RegisterScenario(IScenario):
         self._name, self._password = parse_credentials(parameters)
         self._users = users
 
-    def run(self) -> None:
+    def run(self) -> str:
         password_hash = hash_password(self._password, secrets.token_bytes(16))
         if self._users.create_user(self._name, password_hash) is None:
             raise ValueError("Name already taken")
+        return "Учётная запись создана."

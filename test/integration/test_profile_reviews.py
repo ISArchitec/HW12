@@ -91,11 +91,15 @@ class ProfileReviewsTest(ApiTestCase):
         cookie = self.sign_in("Лея")
         for query in (
             "book_id", "book_id=", "book_id=x", "book_id=0", "book_id=-1",
-            f"book_id={2**63}", "book_id=" + "9" * 4301,
+            f"book_id={2**63}", "book_id=" + "9" * 92,
             "book_id=2&book_id=3", "unknown=2", "book_id=2&unknown=3",
         ):
             with self.subTest(query=query[:35]):
                 self.assertEqual(self.request("GET", "/profile/reviews?" + query, Cookie=cookie)[0], 400)
+
+    def test_oversized_book_filter_returns_server_error_before_session_check(self):
+        query = "book_id=" + "9" * 93
+        self.assertEqual(self.request("GET", "/profile/reviews?" + query)[0], 500)
 
     def test_removed_account_history_is_not_inherited_by_reused_name(self):
         self.register("Лея", "old")

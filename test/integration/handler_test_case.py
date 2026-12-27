@@ -15,6 +15,7 @@ class HandlerTestCase(unittest.TestCase):
     def setUp(self):
         self.factory = Mock(spec=ScenarioFactory)
         self.scenario = Mock(spec=IScenario)
+        self.scenario.run.return_value = None
         self.factory.create.return_value = self.scenario
         self.load_user_id = Mock(return_value=17)
         self.load_user_name = Mock(return_value="Leia")
@@ -22,7 +23,7 @@ class HandlerTestCase(unittest.TestCase):
         self.commit = Mock(return_value=None)
         handler = partial(
             RequestHandler, factory_builder=lambda subscriber: self.factory,
-            transaction=lambda *, write: nullcontext(self.commit),
+            transaction=getattr(self, "transaction", lambda *, write: nullcontext(self.commit)),
             load_user_id=self.load_user_id, load_user_name=self.load_user_name, load_image=self.load_image,
         )
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)

@@ -30,7 +30,7 @@ class AddReviewScenarioTest(unittest.TestCase):
                 AddReviewScenario(self.books, self.users, self.reviews, parameters)
 
     def test_run_adds_trimmed_review_to_selected_book(self):
-        self.assertIsNone(self.scenario.run())
+        self.assertEqual(self.scenario.run(), "Отзыв отправлен на проверку.")
         self.user.add_review.assert_called_once_with("Текст", 5, self.book)
 
     def test_run_loads_session_user_and_selected_book_by_id(self):

@@ -29,14 +29,14 @@ class RegisterScenarioTest(unittest.TestCase):
         self.assertEqual(self.users.create_user.call_args.args[0], "Лея")
         self.assertEqual(scrypt.call_args.args[0], b" secret ")
 
-    def test_register_sends_salted_hash_and_returns_nothing(self):
+    def test_register_sends_salted_hash_and_returns_success_message(self):
         self.users.create_user.return_value = User(name="Лея", id=42)
         salt, digest = b"salt", b"digest"
         with (
             patch("secrets.token_bytes", return_value=salt),
             patch("hashlib.scrypt", return_value=digest),
         ):
-            self.assertIsNone(self.scenario.run())
+            self.assertEqual(self.scenario.run(), "Учётная запись создана.")
         expected_hash = f"scrypt$32768$8$3${salt.hex()}${digest.hex()}"
         self.users.create_user.assert_called_once_with("Лея", expected_hash)
 

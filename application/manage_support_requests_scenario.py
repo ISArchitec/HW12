@@ -39,7 +39,7 @@ class ManageSupportRequestsScenario(IScenario):
         self._requests = requests
         self._subscriber = subscriber
 
-    def run(self) -> None:
+    def run(self) -> str | None:
         user = self._users.get_user_by_id(self._user_id)
         if user is None:
             raise PermissionError("User not found")
@@ -49,3 +49,4 @@ class ManageSupportRequestsScenario(IScenario):
         if not user.add_support_request(self._text):
             raise ValueError("Invalid support request")
         self._requests.save(user.get_support_requests()[-1])
+        return "Обращение отправлено."
