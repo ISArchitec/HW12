@@ -14,6 +14,8 @@ from book.sqlite_book_storage import SQLiteBookStorage
 from book.sqlite_review_storage import SQLiteReviewStorage
 from book.sqlite_wish_list_storage import SQLiteWishListStorage
 from book.wish_list import WishList
+from order.sqlite_cart_storage import SQLiteCartStorage
+from order.sqlite_offer_storage import SQLiteOfferStorage
 from support.sqlite_support_request_storage import SQLiteSupportRequestStorage
 from support.support_request import SupportRequest
 from test.integration.api_test_case import ApiTestCase, origin
@@ -30,7 +32,8 @@ def build_user_storage():
     reviews = SQLiteReviewStorage()
     books = SQLiteBookStorage(reviews)
     wish_lists = SQLiteWishListStorage(books)
-    return SQLiteUserStorage(reviews, wish_lists, SQLiteSupportRequestStorage())
+    offers = SQLiteOfferStorage(books)
+    return SQLiteUserStorage(reviews, wish_lists, SQLiteSupportRequestStorage(), SQLiteCartStorage(offers))
 
 
 class RegistrationTest(ApiTestCase):

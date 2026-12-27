@@ -83,6 +83,10 @@ const backToResults = document.querySelector("#back-to-results");
 const bookDetails = document.querySelector("#book-details");
 const bookTitle = document.querySelector("#book-title");
 const bookOwnReviews = document.querySelector("#book-own-reviews");
+const addToCartForm = document.querySelector("#add-to-cart");
+const cartQuantity = document.querySelector("#cart-quantity");
+const addBookToCart = document.querySelector("#add-book-to-cart");
+const bookCartFeedback = document.querySelector("#book-cart-feedback");
 const bookWishList = document.querySelector("#book-wish-list");
 const addBookToWishList = document.querySelector("#add-book-to-wish-list");
 const bookWishListFeedback = document.querySelector("#book-wish-list-feedback");
@@ -91,6 +95,7 @@ let routeRequest;
 let ownBookReviewsRequest;
 let openedBook;
 let reviewDraftBookId;
+let addToCartPending = false;
 let login = false;
 let online = true;
 let sessionCheck;
@@ -260,6 +265,9 @@ function showBook(book) {
   document.querySelector("#book-id").textContent = book.id;
   document.querySelector("#book-price").textContent = book.has_offer
     ? book.price.replace(".", ",") + " ₽" : "Нет в продаже";
+  addToCartForm.reset();
+  cartQuantity.disabled = addBookToCart.disabled = !book.has_offer || addToCartPending;
+  bookCartFeedback.textContent = "";
   bookWishList.replaceChildren();
   bookWishList.disabled = addBookToWishList.disabled = true;
   bookWishListFeedback.textContent = "Загружаем списки желаний…";
@@ -281,6 +289,34 @@ function showBook(book) {
   bookDetails.hidden = false;
   bookTitle.focus({ preventScroll: true });
 }
+
+addToCartForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (addToCartPending || addBookToCart.disabled || bookDetails.hidden) return;
+  const bookId = Number(reader.dataset.book);
+  if (!Number.isSafeInteger(bookId) || bookId < 1) {
+    bookCartFeedback.textContent = "Браузер не может точно передать номер издания.";
+    return showError(bookCartFeedback.textContent);
+  }
+  const quantity = Number(cartQuantity.value);
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    bookCartFeedback.textContent = "Введите целое положительное количество.";
+    return showError(bookCartFeedback.textContent, cartQuantity);
+  }
+  const signal = routeRequest?.signal;
+  addToCartPending = true;
+  cartQuantity.disabled = addBookToCart.disabled = true;
+  bookCartFeedback.textContent = "";
+  try {
+    const result = await post("/profile/cart/items", { book_id: bookId, quantity }, [], signal);
+    if (signal?.aborted || bookDetails.hidden || Number(reader.dataset.book) !== bookId) return;
+    bookCartFeedback.textContent = result?.message || message.textContent || "Не удалось добавить книгу.";
+  } finally {
+    addToCartPending = false;
+    const available = !bookDetails.hidden && openedBook?.id === Number(reader.dataset.book) && openedBook.has_offer;
+    cartQuantity.disabled = addBookToCart.disabled = !available;
+  }
+});
 
 const reviewForm = document.querySelector("#review-form");
 reviewForm.addEventListener("submit", async event => {

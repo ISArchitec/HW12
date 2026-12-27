@@ -7,6 +7,7 @@ from book import IReviewStorage, ModerationStatus, Review
 from book.i_wish_list_storage import IWishListStorage
 from book.wish_list import WishList
 from database import UserCredentials, UserRecord
+from order import Cart, ICartStorage
 from support.i_support_request_storage import ISupportRequestStorage
 from support.support_request import SupportRequest
 
@@ -17,6 +18,10 @@ class SQLiteUserStorageTest(unittest.TestCase):
         self.wish_lists = Mock(spec=IWishListStorage)
         self.wish_lists.find.return_value = []
         self.support_requests = Mock(spec=ISupportRequestStorage)
+        self.cart_storage = Mock(spec=ICartStorage)
+        cart_exists = patch("database.carts.exists", return_value=False)
+        self.cart_exists = cart_exists.start()
+        self.addCleanup(cart_exists.stop)
         history = patch("database.reviews.for_user", return_value=[])
         self.history = history.start()
         self.addCleanup(history.stop)
@@ -27,7 +32,9 @@ class SQLiteUserStorageTest(unittest.TestCase):
         atomic.start()
         self.addCleanup(atomic.stop)
         with patch("database.initialize"), patch("database.reviews.initialize"):
-            self.storage = SQLiteUserStorage(self.reviews, self.wish_lists, self.support_requests)
+            self.storage = SQLiteUserStorage(
+                self.reviews, self.wish_lists, self.support_requests, self.cart_storage,
+            )
 
     @patch("database.insert_user")
     def test_create_maps_credentials_and_returns_domain_user(self, insert):
@@ -80,6 +87,32 @@ class SQLiteUserStorageTest(unittest.TestCase):
     @patch("database.read_account_by_id", return_value=None)
     def test_get_user_by_id_returns_none_for_unknown_id(self, read):
         self.assertIsNone(self.storage.get_user_by_id(42))
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_user_without_saved_cart_has_no_cart(self, read):
+        user = self.storage.get_user_by_id(42)
+        self.assertIsNone(user.cart)
+        self.cart_exists.assert_called_once_with(42)
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_saved_cart_is_attached_without_loading_items(self, read):
+        self.cart_exists.return_value = True
+        user = self.storage.get_user_by_id(42)
+        self.assertEqual(user.cart.user_id, 42)
+        self.cart_storage.get_cart.assert_not_called()
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_accessing_saved_cart_items_loads_once_through_injected_storage(self, read):
+        self.cart_exists.return_value = True
+        self.cart_storage.get_cart.return_value = Cart(42, storage=self.cart_storage)
+        cart = self.storage.get_user_by_id(42).cart
+        self.assertEqual((tuple(cart.get_items()), tuple(cart.get_items())), ((), ()))
+        self.cart_storage.get_cart.assert_called_once_with(42)
+
+    @patch("database.read_account_by_id", return_value=None)
+    def test_missing_account_does_not_check_for_cart(self, read):
+        self.assertIsNone(self.storage.get_user_by_id(42))
+        self.cart_exists.assert_not_called()
 
     @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
     def test_user_lookup_queries_only_requested_user_support_ids(self, read):

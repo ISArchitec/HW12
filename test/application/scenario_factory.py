@@ -1,8 +1,10 @@
 import unittest
+from decimal import Decimal
 from unittest.mock import Mock
 
 from account import IUserStorage, User
 from application import IApplicationSubscriber, RegisterScenario, ScenarioFactory
+from application.add_to_cart_scenario import AddToCartScenario
 from application.add_review_scenario import AddReviewScenario
 from application.change_name_scenario import ChangeNameScenario
 from application.change_password_scenario import ChangePasswordScenario
@@ -13,9 +15,9 @@ from application.manage_wish_lists_scenario import ManageWishListsScenario
 from application.open_book_scenario import OpenBookScenario
 from application.own_reviews_scenario import OwnReviewsScenario
 from application.search_books_scenario import SearchBooksScenario
-from book import IBookStorage, IReviewStorage
+from book import BookDescription, IBookStorage, IReviewStorage
 from book.i_wish_list_storage import IWishListStorage
-from order import IOfferStorage
+from order import ICartStorage, IOfferStorage, Offer
 from support.i_support_request_storage import ISupportRequestStorage
 
 
@@ -26,12 +28,37 @@ class ScenarioFactoryTest(unittest.TestCase):
         self.books = Mock(spec=IBookStorage)
         self.wish_lists = Mock(spec=IWishListStorage)
         self.support_requests = Mock(spec=ISupportRequestStorage)
+        self.carts = Mock(spec=ICartStorage)
+        self.offers = Mock(spec=IOfferStorage)
         self.subscriber = Mock(spec=IApplicationSubscriber)
         self.factory = ScenarioFactory(
-            self.users, self.load_password_hash, self.books, Mock(spec=IOfferStorage),
+            self.users, self.load_password_hash, self.books, self.offers,
             self.subscriber, Mock(spec=IReviewStorage), self.wish_lists,
-            support_requests=self.support_requests,
+            support_requests=self.support_requests, carts=self.carts,
         )
+
+    def test_add_to_cart_creates_scenario_without_loading_data(self):
+        scenario = self.factory.create("add_to_cart", ["42", "7", "2"])
+        self.assertIsInstance(scenario, AddToCartScenario)
+        self.assertEqual((self.users.mock_calls, self.books.mock_calls, self.offers.mock_calls, self.carts.mock_calls),
+                         ([], [], [], []))
+
+    def test_invalid_add_to_cart_parameters_fail_before_loading_user(self):
+        for parameters in ([], ["42", "7"], ["42", "7", "0"]):
+            with self.subTest(parameters=parameters), self.assertRaises(ValueError):
+                self.factory.create("add_to_cart", parameters)
+        self.users.get_user_by_id.assert_not_called()
+
+    def test_add_to_cart_uses_injected_cart_storage(self):
+        book = BookDescription(7, 42, actual_offer_id=17)
+        self.users.get_user_by_id.return_value = User("Лея", 42)
+        self.books.get_book_description.return_value = book
+        self.offers.get_offer.return_value = Offer(17, book, Decimal("12.50"), True, 5)
+        self.factory.create("add_to_cart", ["42", "7", "2"]).run()
+        self.carts.save.assert_called_once()
+        saved = self.carts.save.call_args.args[0]
+        self.assertEqual((saved.user_id, [(item.offer.id, item.quantity) for item in saved.get_items()]),
+                         (42, [(17, 2)]))
 
     def test_add_review_creates_scenario_without_loading_user(self):
         scenario = self.factory.create("add_review", ["17", "7", "Текст", "5"])

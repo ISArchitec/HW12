@@ -3,7 +3,8 @@ from account.i_user_storage import IUserStorage
 from account.user import User
 from book import IReviewStorage, Review
 from book.i_wish_list_storage import IWishListStorage
-from database import reviews, support_requests
+from database import carts, reviews, support_requests
+from order import Cart, ICartStorage
 from support.i_support_request_storage import ISupportRequestStorage
 from support.support_request import SupportRequest
 
@@ -11,11 +12,12 @@ from support.support_request import SupportRequest
 class SQLiteUserStorage(IUserStorage):
     def __init__(
         self, review_storage: IReviewStorage, wish_list_storage: IWishListStorage,
-        support_request_storage: ISupportRequestStorage,
+        support_request_storage: ISupportRequestStorage, cart_storage: ICartStorage,
     ):
         self._review_storage = review_storage
         self._wish_list_storage = wish_list_storage
         self._support_request_storage = support_request_storage
+        self._cart_storage = cart_storage
         database.initialize()
         reviews.initialize()
 
@@ -27,9 +29,10 @@ class SQLiteUserStorage(IUserStorage):
             SupportRequest(request_id, storage=self._support_request_storage) for request_id in request_ids
         )
         wish_lists = self._wish_list_storage.find(id, "")
+        cart = Cart(id, storage=self._cart_storage, items=None) if carts.exists(id) else None
         return User(
             name, id, password_hash, storage=self, reviews=history,
-            support_requests=support_history, wish_lists=wish_lists,
+            support_requests=support_history, wish_lists=wish_lists, cart=cart,
         )
 
     def get_user_by_id(self, id: int) -> User | None:

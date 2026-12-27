@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import account
 from book import BookDescription, ModerationStatus, Review
 from book.wish_list import WishList
+from order import Cart
 from support.support_request import SupportRequest
 
 
@@ -20,12 +21,16 @@ class User:
     _reviews: list[Review] = field(repr=False, compare=False)
     _support_requests: list[SupportRequest] = field(repr=False, compare=False)
     _wish_lists: list[WishList] = field(repr=False, compare=False)
+    _cart: Cart | None = field(repr=False, compare=False)
 
     def __init__(
         self, name: str, id: int, password_hash: str | None = None, *, storage: "account.IUserStorage | None" = None,
         reviews: Iterable[Review] = (), support_requests: Iterable[SupportRequest] = (),
-        wish_lists: Iterable[WishList] = (),
+        wish_lists: Iterable[WishList] = (), cart: Cart | None = None,
     ):
+        if cart is not None and cart.user_id != id:
+            raise ValueError("Invalid cart for user")
+        self._cart = cart
         self._storage = storage
         self._reviews = list(reviews)
         self._support_requests = list(support_requests)
@@ -37,6 +42,10 @@ class User:
             if not _valid_wish_list(wish_list, self.id, self._wish_lists):
                 raise ValueError("Invalid wish list for user")
             self._wish_lists.append(wish_list)
+
+    @property
+    def cart(self) -> Cart | None:
+        return self._cart
 
     @property
     def id(self) -> int:

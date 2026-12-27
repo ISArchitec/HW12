@@ -10,7 +10,9 @@ from book.book_description import BookDescription
 from book.sqlite_book_storage import SQLiteBookStorage
 from book.sqlite_wish_list_storage import SQLiteWishListStorage
 from book.wish_list import WishList
-from database import support_requests as support_records
+from database import carts, support_requests as support_records
+from database.cart_item_record import CartItemRecord
+from database.cart_record import CartRecord
 from support.sqlite_support_request_storage import SQLiteSupportRequestStorage
 from support.support_request import SupportRequest
 from test.integration.api_test_case import ApiTestCase, origin
@@ -238,6 +240,54 @@ class ProfileTest(ApiTestCase):
             self.assertEqual(self.remove_profile(cookie, {"current_password": "wrong"})[0], 403)
             saved = lists.get_wish_list(user_id, "Позже")
             self.assertEqual([book.id for book in saved.get_books()], [2])
+
+    def test_removal_clears_saved_cart_and_items(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            user_id = database.read_user_id("Лея")
+            record = CartRecord(user_id, (CartItemRecord(1, 2),))
+            carts.save(record)
+            self.assertEqual(carts.get_cart(user_id), record)
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "old"})[0], 200)
+            self.assertFalse(carts.exists(user_id))
+            self.assertIsNone(carts.get_cart(user_id))
+
+    def test_reused_numeric_user_id_does_not_inherit_removed_cart(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            former_id = database.read_user_id("Лея")
+            carts.save(CartRecord(former_id, (CartItemRecord(1, 2),)))
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "old"})[0], 200)
+            self.assertEqual(self.register("Рей", "new")[0], 201)
+            replacement_id = database.read_user_id("Рей")
+            self.assertEqual(replacement_id, former_id)
+            self.assertIsNone(carts.get_cart(replacement_id))
+
+    def test_failed_removal_keeps_saved_cart_and_items(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            user_id = database.read_user_id("Лея")
+            record = CartRecord(user_id, (CartItemRecord(1, 2),))
+            carts.save(record)
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "wrong"})[0], 403)
+            self.assertEqual(carts.get_cart(user_id), record)
+
+    def test_removing_one_user_preserves_other_users_cart(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        self.assertEqual(self.register("Хан", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            owner_id = database.read_user_id("Лея")
+            other_id = database.read_user_id("Хан")
+            carts.save(CartRecord(owner_id, (CartItemRecord(1, 2),)))
+            other_cart = CartRecord(other_id, (CartItemRecord(2, 1),))
+            carts.save(other_cart)
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "old"})[0], 200)
+            self.assertIsNone(carts.get_cart(owner_id))
+            self.assertEqual(carts.get_cart(other_id), other_cart)
 
     def test_removal_anonymizes_support_request_without_erasing_answer_or_other_owner(self):
         self.assertEqual(self.register("Лея", "old")[0], 201)

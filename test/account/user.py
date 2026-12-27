@@ -5,6 +5,7 @@ from account import IUserStorage, User
 from book import BookDescription, IReviewStorage, ModerationStatus, Review
 from book.i_wish_list_storage import IWishListStorage
 from book.wish_list import WishList
+from order import Cart, ICartStorage
 from support.i_support_request_storage import ISupportRequestStorage
 from support.support_request import SupportRequest
 
@@ -14,6 +15,31 @@ class UserTest(unittest.TestCase):
         user = User(name="Лея", id=17)
         with self.assertRaises(AttributeError):
             user.id = 42
+
+    def test_cart_defaults_to_none(self):
+        self.assertIsNone(User("Лея", 17).cart)
+
+    def test_cart_keeps_same_owner_reference(self):
+        cart = Cart(17, storage=Mock(spec=ICartStorage))
+        user = User("Лея", 17, cart=cart)
+        self.assertIs(user.cart, cart)
+
+    def test_cart_reference_does_not_load_items(self):
+        storage = Mock(spec=ICartStorage)
+        cart = Cart(17, storage=storage, items=None)
+        user = User("Лея", 17, cart=cart)
+        self.assertIs(user.cart, cart)
+        storage.get_cart.assert_not_called()
+
+    def test_cart_property_is_read_only(self):
+        user = User("Лея", 17)
+        with self.assertRaises(AttributeError):
+            user.cart = Cart(17, storage=Mock(spec=ICartStorage))
+
+    def test_constructor_rejects_cart_from_another_owner(self):
+        cart = Cart(18, storage=Mock(spec=ICartStorage))
+        with self.assertRaises(ValueError):
+            User("Лея", 17, cart=cart)
 
     def test_password_hash_defaults_to_none(self):
         self.assertIsNone(User(name="Лея", id=17).password_hash)

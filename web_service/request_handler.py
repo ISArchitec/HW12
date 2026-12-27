@@ -13,6 +13,7 @@ from web_service.book_details_request import BookDetailsRequest
 from web_service.book_details_response import BookDetailsResponse
 from web_service.book_search_request import BookSearchRequest
 from web_service.book_search_response import BookSearchResponse
+from web_service.cart_request import CartRequest
 from web_service.credentials_request import CredentialsRequest
 from web_service.error_response import ErrorResponse
 from web_service.health_response import HealthResponse
@@ -98,7 +99,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path not in ("/register", "/login", "/logout", *book_paths, "/session", "/health", "/profile/reviews", "/profile/wish-lists", "/profile/support-requests", *profile_commands) and not self.path.startswith("/profile/reviews/"):
+        if self.path not in ("/register", "/login", "/logout", *book_paths, "/session", "/health", "/profile/reviews", "/profile/wish-lists", "/profile/support-requests", "/profile/cart/items", *profile_commands) and not self.path.startswith("/profile/reviews/"):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         self._respond(204)
 
@@ -212,7 +213,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         return self._respond(200, RegistrationResponse("Отзыв удалён."))
 
     def do_POST(self):
-        if self.path not in ("/register", "/login", "/logout", *book_paths, "/profile/wish-lists", "/profile/support-requests", *profile_commands):
+        if self.path not in ("/register", "/login", "/logout", *book_paths, "/profile/wish-lists", "/profile/support-requests", "/profile/cart/items", *profile_commands):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         origin = self.headers.get("Origin")
         if origin and origin not in ui_origins:
@@ -242,6 +243,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                     code, response, cookie = self._manage_wish_lists(body)
                 elif self.path == "/profile/support-requests":
                     code, response, cookie = self._manage_support_requests(body)
+                elif self.path == "/profile/cart/items":
+                    code, response, cookie = self._add_to_cart(body)
                 elif self.path in profile_commands:
                     code, response, cookie = self._change_profile(body, commit)
                 else:
@@ -267,6 +270,29 @@ class RequestHandler(BaseHTTPRequestHandler):
         except OSError:
             return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
         self._respond(code, response, cookie=cookie)
+
+    def _add_to_cart(self, body: bytes):
+        user_id = session_user_id(self.headers.get("Cookie", ""))
+        if user_id is None or self._load_user_name(user_id) is None:
+            return 401, ErrorResponse("Нет активного сеанса."), None
+        try:
+            request = CartRequest.from_json(body)
+            scenario = self._factory.create(
+                "add_to_cart", [str(user_id), str(request.book_id), str(request.quantity)]
+            )
+        except ValueError:
+            return 400, ErrorResponse("Проверьте номер книги и количество."), None
+        try:
+            scenario.run()
+        except KeyError:
+            return 404, ErrorResponse("Издание не найдено."), None
+        except PermissionError:
+            return 401, ErrorResponse("Нет активного сеанса."), None
+        except ValueError as error:
+            if str(error) not in ("Book has no actual offer", "Not enough books available"):
+                raise
+            return 409, ErrorResponse("Книга или указанное количество недоступны."), None
+        return 200, RegistrationResponse("Книга добавлена в корзину."), None
 
     def _manage_support_requests(self, body: bytes):
         user_id = session_user_id(self.headers.get("Cookie", ""))

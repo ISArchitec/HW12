@@ -152,6 +152,12 @@
                 <div id="book-author"></div>
                 <div id="book-rating" class="rating"></div>
                 <p id="book-price"></p>
+                <form id="add-to-cart" method="post">
+                  <label for="cart-quantity">Количество</label>
+                  <input id="cart-quantity" name="quantity" type="number" min="1" step="1" value="1" required>
+                  <button type="submit" id="add-book-to-cart">Добавить в корзину</button>
+                  <p id="book-cart-feedback" role="status"></p>
+                </form>
                 <form id="add-to-wish-list" method="post">
                   <label for="book-wish-list">Список желаний</label>
                   <select id="book-wish-list" required disabled></select>

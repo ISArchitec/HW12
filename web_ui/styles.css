@@ -236,6 +236,10 @@ body.reading { display: block; }
 #review-form textarea, #review-form select { width: 100%; margin: 8px 0 18px; font: inherit; }
 #review-form textarea { resize: vertical; }
 #review-feedback { min-height: 28px; }
+#add-to-cart { margin-top: 24px; max-width: 520px; }
+#cart-quantity { max-width: 160px; }
+#add-to-cart button[type=submit] { margin-top: 12px; }
+#book-cart-feedback { min-height: 28px; }
 #add-to-wish-list { margin-top: 24px; max-width: 520px; }
 #book-wish-list { width: 100%; height: 54px; padding: 0 12px; border: 1px solid #939d91; border-radius: 10px; background: #fffefa; color: inherit; font: inherit; }
 #add-to-wish-list button[type=submit] { margin-top: 12px; }

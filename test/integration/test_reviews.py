@@ -13,14 +13,19 @@ from book.sqlite_review_storage import SQLiteReviewStorage
 from book.sqlite_wish_list_storage import SQLiteWishListStorage
 from database import books, reviews as review_records
 from database.book_record import BookRecord
+from order.sqlite_cart_storage import SQLiteCartStorage
+from order.sqlite_offer_storage import SQLiteOfferStorage
 from support.sqlite_support_request_storage import SQLiteSupportRequestStorage
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.bootstrap import scenario_factory_builder
 
 
 def build_user_storage(reviews):
+    books = SQLiteBookStorage(reviews)
+    wish_lists = SQLiteWishListStorage(books)
+    offers = SQLiteOfferStorage(books)
     return SQLiteUserStorage(
-        reviews, SQLiteWishListStorage(SQLiteBookStorage(reviews)), SQLiteSupportRequestStorage(),
+        reviews, wish_lists, SQLiteSupportRequestStorage(), SQLiteCartStorage(offers),
     )
 
 

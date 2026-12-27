@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
 from account import IUserStorage
+from application.add_to_cart_scenario import AddToCartScenario
 from application.add_review_scenario import AddReviewScenario
 from application.delete_review_scenario import DeleteReviewScenario
 from application.own_reviews_scenario import OwnReviewsScenario
@@ -17,7 +18,7 @@ from application.remove_user_scenario import RemoveUserScenario
 from application.search_books_scenario import SearchBooksScenario
 from book import IBookStorage, IReviewStorage
 from book.i_wish_list_storage import IWishListStorage
-from order import IOfferStorage
+from order import ICartStorage, IOfferStorage
 from support.i_support_request_storage import ISupportRequestStorage
 
 
@@ -26,7 +27,7 @@ class ScenarioFactory:
         self, users: IUserStorage, load_password_hash: Callable[[str], str | None],
         books: IBookStorage, offers: IOfferStorage, subscriber: IApplicationSubscriber,
         reviews: IReviewStorage, wish_lists: IWishListStorage,
-        support_requests: ISupportRequestStorage,
+        support_requests: ISupportRequestStorage, carts: ICartStorage,
     ):
         self._users = users
         self._books = books
@@ -34,6 +35,7 @@ class ScenarioFactory:
         self._wish_lists = wish_lists
         self._support_requests = support_requests
         self._offers = offers
+        self._carts = carts
         self._subscriber = subscriber
         self._load_password_hash = load_password_hash
 
@@ -53,6 +55,8 @@ class ScenarioFactory:
                 return SearchBooksScenario(self._books, parameters, self._subscriber)
             case "open_book":
                 return OpenBookScenario(self._books, self._offers, parameters, self._subscriber)
+            case "add_to_cart":
+                return AddToCartScenario(self._users, self._books, self._offers, self._carts, parameters)
             case "add_review":
                 return AddReviewScenario(self._books, self._users, self._reviews, parameters)
             case "own_reviews":
