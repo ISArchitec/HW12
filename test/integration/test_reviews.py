@@ -13,12 +13,15 @@ from book.sqlite_review_storage import SQLiteReviewStorage
 from book.sqlite_wish_list_storage import SQLiteWishListStorage
 from database import books, reviews as review_records
 from database.book_record import BookRecord
+from support.sqlite_support_request_storage import SQLiteSupportRequestStorage
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.bootstrap import scenario_factory_builder
 
 
 def build_user_storage(reviews):
-    return SQLiteUserStorage(reviews, SQLiteWishListStorage(SQLiteBookStorage(reviews)))
+    return SQLiteUserStorage(
+        reviews, SQLiteWishListStorage(SQLiteBookStorage(reviews)), SQLiteSupportRequestStorage(),
+    )
 
 
 class ReviewStorageTest(unittest.TestCase):

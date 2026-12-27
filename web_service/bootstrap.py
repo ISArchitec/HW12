@@ -7,6 +7,7 @@ from book.sqlite_book_storage import SQLiteBookStorage, _initialize_images, _loa
 from book.sqlite_review_storage import SQLiteReviewStorage
 from book.sqlite_wish_list_storage import SQLiteWishListStorage
 from order.sqlite_offer_storage import SQLiteOfferStorage
+from support.sqlite_support_request_storage import SQLiteSupportRequestStorage
 from web_service.request_handler import RequestHandler
 
 
@@ -14,11 +15,12 @@ def scenario_factory_builder() -> partial[ScenarioFactory]:
     reviews = SQLiteReviewStorage()
     books = SQLiteBookStorage(reviews)
     wish_lists = SQLiteWishListStorage(books)
-    users = SQLiteUserStorage(reviews, wish_lists)
+    support_requests = SQLiteSupportRequestStorage()
+    users = SQLiteUserStorage(reviews, wish_lists, support_requests)
     _initialize_images(Path(__file__).parent.parent / "database" / "covers")
     return partial(
         ScenarioFactory, users, _load_password_hash, books, SQLiteOfferStorage(books),
-        reviews=reviews, wish_lists=wish_lists,
+        reviews=reviews, wish_lists=wish_lists, support_requests=support_requests,
     )
 
 

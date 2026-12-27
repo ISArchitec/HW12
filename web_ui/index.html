@@ -86,6 +86,7 @@
           <button type="button" id="find-book">Найти книгу</button>
           <button type="button" id="my-reviews">Мои отзывы</button>
           <button type="button" id="my-wish-lists">Мои списки желаний</button>
+          <button type="button" id="my-support-requests">Мои обращения</button>
           <button type="button" id="change-name">Сменить имя пользователя</button>
           <button type="button" id="change-password">Задать новый пароль</button>
           <button type="button" id="remove-account">Удалить учётную запись</button>
@@ -103,6 +104,15 @@
             <button type="submit" id="save-wish-list">Создать список</button>
           </form>
           <div id="wish-list-items" aria-live="polite"></div>
+        </section>
+        <section id="support-requests" hidden>
+          <button type="button" id="support-requests-to-profile">← Вернуться в профиль</button>
+          <form id="create-support-request" method="post">
+            <label for="support-request-text">Текст обращения</label>
+            <textarea id="support-request-text" name="text" rows="6" required></textarea>
+            <button type="submit" id="send-support-request">Отправить обращение</button>
+          </form>
+          <div id="support-request-items" aria-live="polite"></div>
         </section>
         <template id="my-review-option">
           <article class="review">

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import account
 from book import BookDescription, ModerationStatus, Review
 from book.wish_list import WishList
+from support.support_request import SupportRequest
 
 
 def _valid_wish_list(wish_list: WishList, user_id: int, existing: Iterable[WishList]) -> bool:
@@ -17,14 +18,17 @@ class User:
     _password_hash: str | None = field(repr=False, compare=False)
     _storage: "account.IUserStorage | None" = field(repr=False, compare=False)
     _reviews: list[Review] = field(repr=False, compare=False)
+    _support_requests: list[SupportRequest] = field(repr=False, compare=False)
     _wish_lists: list[WishList] = field(repr=False, compare=False)
 
     def __init__(
         self, name: str, id: int, password_hash: str | None = None, *, storage: "account.IUserStorage | None" = None,
-        reviews: Iterable[Review] = (), wish_lists: Iterable[WishList] = (),
+        reviews: Iterable[Review] = (), support_requests: Iterable[SupportRequest] = (),
+        wish_lists: Iterable[WishList] = (),
     ):
         self._storage = storage
         self._reviews = list(reviews)
+        self._support_requests = list(support_requests)
         self._wish_lists = []
         self._id = id
         self._name = name
@@ -64,6 +68,15 @@ class User:
             0, text.strip(), rating, self.id, ModerationStatus.NEW, book_description_id=book_description.id
         )
         self._reviews.append(review)
+        return True
+
+    def get_support_requests(self) -> tuple[SupportRequest, ...]:
+        return tuple(self._support_requests)
+
+    def add_support_request(self, text: str) -> bool:
+        if not text.strip():
+            return False
+        self._support_requests.append(SupportRequest(0, text.strip(), self.id))
         return True
 
     def get_wish_lists(self) -> tuple[WishList, ...]:

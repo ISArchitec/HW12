@@ -9,6 +9,8 @@
  * @typedef {{id: number, title: string|null, author: string|null, category: string|null, cover_file_name: string|null}} WishListBook
  * @typedef {{name: string, books: WishListBook[]}} WishList
  * @typedef {{wish_lists: WishList[]}} WishListsResponse
+ * @typedef {{id: number, text: string, answer: string|null}} SupportRequest
+ * @typedef {{support_requests: SupportRequest[]}} SupportRequestsResponse
  * @typedef {{id: number, text: string, rating: number}} Review
  * @typedef {Review & {moderation_status: string, book_description_id: number|null}} PersonalReview
  * @typedef {Book & {price: string|null, has_offer: boolean, reviews: Review[]}} BookDetails
@@ -57,6 +59,13 @@ const createWishList = document.querySelector("#create-wish-list");
 const wishListName = document.querySelector("#wish-list-name");
 const saveWishList = document.querySelector("#save-wish-list");
 const wishListItems = document.querySelector("#wish-list-items");
+const mySupportRequests = document.querySelector("#my-support-requests");
+const supportRequests = document.querySelector("#support-requests");
+const supportRequestsToProfile = document.querySelector("#support-requests-to-profile");
+const createSupportRequest = document.querySelector("#create-support-request");
+const supportRequestText = document.querySelector("#support-request-text");
+const sendSupportRequest = document.querySelector("#send-support-request");
+const supportRequestItems = document.querySelector("#support-request-items");
 
 const findBook = document.querySelector("#find-book");
 const searchForm = document.querySelector("#book-search");
@@ -325,9 +334,14 @@ myReviews.addEventListener("click", () => {
   renderRoute();
 });
 
+mySupportRequests.addEventListener("click", () => {
+  history.pushState({ from: location.hash }, "", "#support-requests");
+  renderRoute();
+});
+
 async function showPersonalReviews() {
   setHeading("Мои отзывы");
-  profileActions.hidden = editForm.hidden = searchForm.hidden = reader.hidden = wishLists.hidden = true;
+  profileActions.hidden = editForm.hidden = searchForm.hidden = reader.hidden = wishLists.hidden = supportRequests.hidden = true;
   profile.hidden = false;
   document.body.classList.remove("reading");
   personalReviews.hidden = false;
@@ -473,7 +487,7 @@ async function changeWishList(request, signal) {
 async function showWishLists() {
   setHeading("Мои списки желаний");
   profile.hidden = false;
-  profileActions.hidden = editForm.hidden = searchForm.hidden = reader.hidden = personalReviews.hidden = true;
+  profileActions.hidden = editForm.hidden = searchForm.hidden = reader.hidden = personalReviews.hidden = supportRequests.hidden = true;
   myReviewList.replaceChildren();
   wishLists.hidden = false;
   document.body.classList.remove("reading");
@@ -489,6 +503,65 @@ createWishList.addEventListener("submit", async event => {
   const name = wishListName.value;
   if (!name.trim()) return showError("Введите название списка.", wishListName);
   if (await changeWishList({ action: "create", name }, routeRequest.signal)) createWishList.reset();
+});
+
+let supportRequestLoad;
+async function loadSupportRequests(signal) {
+  supportRequestLoad?.abort();
+  supportRequestLoad = new AbortController();
+  const loadSignal = AbortSignal.any([signal, supportRequestLoad.signal]);
+  supportRequestItems.textContent = "Загружаем обращения…";
+  const result = await sendRequest("/profile/support-requests", { method: "GET", cache: "no-store" }, [], loadSignal, false);
+  if (loadSignal.aborted) return false;
+  supportRequestItems.replaceChildren();
+  if (!result) {
+    supportRequestItems.textContent = "Не удалось загрузить обращения.";
+    return false;
+  }
+  if (!result.support_requests.length) supportRequestItems.textContent = "У вас пока нет обращений.";
+  for (const request of result.support_requests) {
+    const card = document.createElement("article");
+    card.className = "review";
+    const title = document.createElement("h3");
+    title.textContent = "Обращение № " + request.id;
+    const text = document.createElement("p");
+    text.textContent = request.text;
+    const answer = document.createElement("p");
+    answer.className = "support-answer";
+    answer.textContent = request.answer === null ? "Ответ пока не получен." : "Ответ поддержки: " + request.answer;
+    card.append(title, text, answer);
+    supportRequestItems.append(card);
+  }
+  return true;
+}
+
+async function showSupportRequests() {
+  setHeading("Мои обращения");
+  profile.hidden = false;
+  profileActions.hidden = editForm.hidden = searchForm.hidden = reader.hidden = personalReviews.hidden = wishLists.hidden = true;
+  supportRequests.hidden = false;
+  document.body.classList.remove("reading");
+  message.textContent = "";
+  supportRequestsToProfile.focus();
+  routeRequest = new AbortController();
+  await loadSupportRequests(routeRequest.signal);
+}
+
+let supportRequestPending = false;
+createSupportRequest.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (supportRequestPending || supportRequests.hidden) return;
+  const text = supportRequestText.value;
+  if (!text.trim()) return showError("Введите текст обращения.", supportRequestText);
+  supportRequestPending = true;
+  try {
+    const result = await post("/profile/support-requests", { text }, [sendSupportRequest], routeRequest.signal);
+    if (!result || routeRequest.signal.aborted) return;
+    createSupportRequest.reset();
+    if (await loadSupportRequests(routeRequest.signal)) message.textContent = result.message;
+  } finally {
+    supportRequestPending = false;
+  }
 });
 
 async function loadBookWishLists(bookId, signal) {
@@ -541,6 +614,18 @@ async function renderRoute() {
   const route = /^#book\/(\d+)(?:\/review\/(\d+))?$/.exec(location.hash);
   if (location.hash === "#my-reviews") return showPersonalReviews();
   if (location.hash === "#wish-lists") return showWishLists();
+  if (location.hash === "#support-requests") return showSupportRequests();
+  if (!supportRequests.hidden) {
+    supportRequests.hidden = true;
+    supportRequestItems.replaceChildren();
+    message.textContent = "";
+    if (!route && !history.state?.query) {
+      setHeading("Мой профиль");
+      profileActions.hidden = false;
+      mySupportRequests.focus();
+      return;
+    }
+  }
   if (!wishLists.hidden) {
     wishLists.hidden = true;
     wishListItems.replaceChildren();
@@ -615,13 +700,14 @@ profile.addEventListener("click", event => {
   const link = event.target.closest('a[href^="#book/"]');
   if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (reader.hidden && personalReviews.hidden && wishLists.hidden) history.replaceState({ query: query.value }, "", location.href);
+  if (reader.hidden && personalReviews.hidden && wishLists.hidden && supportRequests.hidden) history.replaceState({ query: query.value }, "", location.href);
   history.pushState({ from: location.hash }, "", link.hash);
   renderRoute();
 });
 
 function goBack() {
-  const target = !wishLists.hidden ? history.state?.from || ""
+  const target = !supportRequests.hidden ? history.state?.from || ""
+    : !wishLists.hidden ? history.state?.from || ""
     : !personalReviews.hidden ? ""
     : !backToBook.hidden ? "#book/" + reader.dataset.book
     : history.state?.from === "#my-reviews" || history.state?.from === "#wish-lists"
@@ -633,12 +719,13 @@ function goBack() {
 
 reviewsToProfile.addEventListener("click", goBack);
 wishListsToProfile.addEventListener("click", goBack);
+supportRequestsToProfile.addEventListener("click", goBack);
 backToResults.addEventListener("click", goBack);
 backToBook.addEventListener("click", goBack);
 if (onProfile) {
   window.addEventListener("hashchange", renderRoute);
   window.addEventListener("keydown", event => {
-    if (event.key === "Escape" && (!reader.hidden || !personalReviews.hidden || !wishLists.hidden) && !event.repeat) goBack();
+    if (event.key === "Escape" && (!reader.hidden || !personalReviews.hidden || !wishLists.hidden || !supportRequests.hidden) && !event.repeat) goBack();
   });
 }
 
@@ -702,7 +789,7 @@ async function sendRequest(path, options, buttons, signal, clearMessage = true) 
       credentials: "include",
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    /** @type {RegistrationResponse | SessionResponse | SearchResponse | BookDetails | WishListsResponse | {reviews: PersonalReview[]} | ErrorResponse} */
+    /** @type {RegistrationResponse | SessionResponse | SearchResponse | BookDetails | WishListsResponse | SupportRequestsResponse | {reviews: PersonalReview[]} | ErrorResponse} */
     const result = await response.json();
     if (signal?.aborted) return;
     updateConnection(true);

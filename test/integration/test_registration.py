@@ -14,6 +14,8 @@ from book.sqlite_book_storage import SQLiteBookStorage
 from book.sqlite_review_storage import SQLiteReviewStorage
 from book.sqlite_wish_list_storage import SQLiteWishListStorage
 from book.wish_list import WishList
+from support.sqlite_support_request_storage import SQLiteSupportRequestStorage
+from support.support_request import SupportRequest
 from test.integration.api_test_case import ApiTestCase, origin
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.bootstrap import scenario_factory_builder
@@ -28,7 +30,7 @@ def build_user_storage():
     reviews = SQLiteReviewStorage()
     books = SQLiteBookStorage(reviews)
     wish_lists = SQLiteWishListStorage(books)
-    return SQLiteUserStorage(reviews, wish_lists)
+    return SQLiteUserStorage(reviews, wish_lists, SQLiteSupportRequestStorage())
 
 
 class RegistrationTest(ApiTestCase):
@@ -130,6 +132,42 @@ class RegistrationTest(ApiTestCase):
 
 
 class SQLiteUserStorageTest(unittest.TestCase):
+    def test_support_history_is_owned_ordered_and_persists_after_reopening_storage(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = build_user_storage()
+            owner = storage.create_user("Лея", "hash")
+            other = storage.create_user("Хан", "hash")
+            requests = SQLiteSupportRequestStorage()
+            first = SupportRequest(0, "Первый вопрос", owner.id)
+            foreign = SupportRequest(0, "Чужой вопрос", other.id)
+            second = SupportRequest(0, "Второй вопрос", owner.id)
+            for request in (first, foreign, second):
+                requests.save(request)
+            reopened = build_user_storage()
+            own_history = reopened.get_user_by_id(owner.id).get_support_requests()
+            self.assertEqual([request.id for request in own_history], [first.id, second.id])
+            self.assertEqual([request.id for request in reopened.get_user_by_id(other.id).get_support_requests()],
+                             [foreign.id])
+            self.assertEqual([request.text for request in own_history], ["Первый вопрос", "Второй вопрос"])
+
+    def test_support_history_loads_only_ids_until_field_access(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
+        ):
+            storage = build_user_storage()
+            owner = storage.create_user("Лея", "hash")
+            requests = SQLiteSupportRequestStorage()
+            saved = SupportRequest(0, "Вопрос", owner.id)
+            requests.save(saved)
+            with patch("database.support_requests.get_support_request", wraps=database.support_requests.get_support_request) as load:
+                history = build_user_storage().get_user_by_id(owner.id).get_support_requests()
+                self.assertEqual([request.id for request in history], [saved.id])
+                load.assert_not_called()
+                self.assertEqual((history[0].text, history[0].get_answer()), ("Вопрос", None))
+                load.assert_called_once_with(saved.id)
+
     def test_create_and_lookup_require_unique_name_and_matching_hash(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")

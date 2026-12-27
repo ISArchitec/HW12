@@ -5,9 +5,11 @@ from application import IApplicationSubscriber
 from book import BookDescription, ModerationStatus, Review
 from book.wish_list import WishList
 from order import Offer
+from support.support_request import SupportRequest
 from web_service.book_details_response import BookDetailsResponse
 from web_service.book_search_response import BookSearchResponse
 from web_service.own_reviews_response import OwnReviewsResponse
+from web_service.support_requests_response import SupportRequestsResponse
 from web_service.wish_lists_response import WishListsResponse
 
 
@@ -28,6 +30,7 @@ class ApplicationSubscriber(IApplicationSubscriber):
         self._book_details_response: BookDetailsResponse | None = None
         self._own_reviews_response = OwnReviewsResponse(())
         self._wish_lists_response = WishListsResponse(())
+        self._support_requests_response = SupportRequestsResponse(())
 
     @property
     def book_search_response(self) -> BookSearchResponse:
@@ -76,6 +79,21 @@ class ApplicationSubscriber(IApplicationSubscriber):
             }
             for wish_list in wish_lists
         ))
+
+    @property
+    def support_requests_response(self) -> SupportRequestsResponse:
+        return self._support_requests_response
+
+    def on_support_requests_found(self, requests: Iterable[SupportRequest]) -> None:
+        result = []
+        for request in requests:
+            if request.id <= 0:
+                raise ValueError("A saved support request requires a positive ID")
+            text = request.text
+            if text is None or not text.strip():
+                raise ValueError("A saved support request requires text")
+            result.append({"id": request.id, "text": text, "answer": request.get_answer()})
+        self._support_requests_response = SupportRequestsResponse(tuple(result))
 
     @property
     def book_details_response(self) -> BookDetailsResponse:

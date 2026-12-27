@@ -7,6 +7,8 @@ from book import BookDescription, IBookStorage, IReviewStorage, ModerationStatus
 from book.i_wish_list_storage import IWishListStorage
 from book.wish_list import WishList
 from order import Offer
+from support.i_support_request_storage import ISupportRequestStorage
+from support.support_request import SupportRequest
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.book_details_response import BookDetailsResponse
 
@@ -156,3 +158,51 @@ class ApplicationSubscriberTest(unittest.TestCase):
     def test_own_reviews_reject_missing_moderation_status(self):
         with self.assertRaises(ValueError):
             ApplicationSubscriber().on_own_reviews_found([Review(9, "Отзыв", 5, 17)])
+
+    def test_support_requests_start_as_an_empty_response(self):
+        subscriber = ApplicationSubscriber()
+        self.assertEqual(json.loads(subscriber.support_requests_response.to_json()), {"support_requests": []})
+
+    def test_support_requests_keep_order_and_expose_only_id_text_and_answer(self):
+        subscriber = ApplicationSubscriber()
+        subscriber.on_support_requests_found(iter((
+            SupportRequest(9, "Первый", 42),
+            SupportRequest(3, "Второй", 42, "Готово"),
+        )))
+        self.assertEqual(json.loads(subscriber.support_requests_response.to_json()), {
+            "support_requests": [
+                {"id": 9, "text": "Первый", "answer": None},
+                {"id": 3, "text": "Второй", "answer": "Готово"},
+            ],
+        })
+
+    def test_support_request_reference_is_loaded_once_when_response_is_built(self):
+        storage = Mock(spec=ISupportRequestStorage)
+        storage.get_support_request.return_value = SupportRequest(9, "Вопрос", 42, "Ответ")
+        subscriber = ApplicationSubscriber()
+        subscriber.on_support_requests_found([SupportRequest(9, storage=storage)])
+        self.assertEqual(subscriber.support_requests_response.support_requests, (
+            {"id": 9, "text": "Вопрос", "answer": "Ответ"},
+        ))
+        storage.get_support_request.assert_called_once_with(9)
+
+    def test_empty_support_request_result_replaces_previous_response(self):
+        subscriber = ApplicationSubscriber()
+        subscriber.on_support_requests_found([SupportRequest(9, "Вопрос", 42)])
+        subscriber.on_support_requests_found(iter(()))
+        self.assertEqual(json.loads(subscriber.support_requests_response.to_json()), {"support_requests": []})
+
+    def test_support_requests_reject_unsaved_request_id(self):
+        with self.assertRaises(ValueError):
+            ApplicationSubscriber().on_support_requests_found([SupportRequest(0, "Вопрос", 42)])
+
+    def test_support_requests_reject_saved_request_without_text(self):
+        with self.assertRaises(ValueError):
+            ApplicationSubscriber().on_support_requests_found([SupportRequest(9)])
+
+    def test_support_request_loading_error_is_propagated(self):
+        storage = Mock(spec=ISupportRequestStorage)
+        storage.get_support_request.side_effect = OSError("offline")
+        with self.assertRaises(OSError):
+            ApplicationSubscriber().on_support_requests_found([SupportRequest(9, storage=storage)])
+        storage.get_support_request.assert_called_once_with(9)

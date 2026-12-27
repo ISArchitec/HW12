@@ -3,21 +3,34 @@ from account.i_user_storage import IUserStorage
 from account.user import User
 from book import IReviewStorage, Review
 from book.i_wish_list_storage import IWishListStorage
-from database import reviews
+from database import reviews, support_requests
+from support.i_support_request_storage import ISupportRequestStorage
+from support.support_request import SupportRequest
 
 
 class SQLiteUserStorage(IUserStorage):
-    def __init__(self, review_storage: IReviewStorage, wish_list_storage: IWishListStorage):
+    def __init__(
+        self, review_storage: IReviewStorage, wish_list_storage: IWishListStorage,
+        support_request_storage: ISupportRequestStorage,
+    ):
         self._review_storage = review_storage
         self._wish_list_storage = wish_list_storage
+        self._support_request_storage = support_request_storage
         database.initialize()
         reviews.initialize()
 
     def _make_user(self, id: int, name: str, password_hash: str) -> User:
         review_ids = reviews.for_user(id)
         history = (Review(review_id, storage=self._review_storage) for review_id in review_ids)
+        request_ids = support_requests.for_user(id)
+        support_history = (
+            SupportRequest(request_id, storage=self._support_request_storage) for request_id in request_ids
+        )
         wish_lists = self._wish_list_storage.find(id, "")
-        return User(name, id, password_hash, storage=self, reviews=history, wish_lists=wish_lists)
+        return User(
+            name, id, password_hash, storage=self, reviews=history,
+            support_requests=support_history, wish_lists=wish_lists,
+        )
 
     def get_user_by_id(self, id: int) -> User | None:
         account = database.read_account_by_id(id)

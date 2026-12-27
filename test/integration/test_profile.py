@@ -10,6 +10,9 @@ from book.book_description import BookDescription
 from book.sqlite_book_storage import SQLiteBookStorage
 from book.sqlite_wish_list_storage import SQLiteWishListStorage
 from book.wish_list import WishList
+from database import support_requests as support_records
+from support.sqlite_support_request_storage import SQLiteSupportRequestStorage
+from support.support_request import SupportRequest
 from test.integration.api_test_case import ApiTestCase, origin
 
 
@@ -235,3 +238,54 @@ class ProfileTest(ApiTestCase):
             self.assertEqual(self.remove_profile(cookie, {"current_password": "wrong"})[0], 403)
             saved = lists.get_wish_list(user_id, "Позже")
             self.assertEqual([book.id for book in saved.get_books()], [2])
+
+    def test_removal_anonymizes_support_request_without_erasing_answer_or_other_owner(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        self.assertEqual(self.register("Хан", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            owner_id = database.read_user_id("Лея")
+            other_id = database.read_user_id("Хан")
+            requests = SQLiteSupportRequestStorage()
+            own = SupportRequest(0, "Нужна помощь", owner_id)
+            own.set_answer("Вот ответ")
+            other = SupportRequest(0, "Другой вопрос", other_id)
+            requests.save(own)
+            requests.save(other)
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "old"})[0], 200)
+            saved_own = requests.get_support_request(own.id)
+            saved_other = requests.get_support_request(other.id)
+            self.assertEqual((saved_own.id, saved_own.text, saved_own.user_id, saved_own.get_answer()),
+                             (own.id, "Нужна помощь", None, "Вот ответ"))
+            self.assertEqual((saved_other.id, saved_other.text, saved_other.user_id, saved_other.get_answer()),
+                             (other.id, "Другой вопрос", other_id, None))
+            self.assertEqual(support_records.for_user(owner_id), [])
+
+    def test_reused_name_does_not_inherit_removed_users_support_request(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            former_id = database.read_user_id("Лея")
+            requests = SQLiteSupportRequestStorage()
+            request = SupportRequest(0, "Старый вопрос", former_id)
+            requests.save(request)
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "old"})[0], 200)
+            self.assertEqual(self.register("Лея", "new")[0], 201)
+            replacement_id = database.read_user_id("Лея")
+            self.assertEqual(support_records.for_user(replacement_id), [])
+            self.assertIsNone(requests.get_support_request(request.id).user_id)
+
+    def test_failed_removal_keeps_support_request_and_author(self):
+        self.assertEqual(self.register("Лея", "old")[0], 201)
+        cookie = self.sign_in()
+        with patch.dict(os.environ, DB_PATH=str(self.database)):
+            owner_id = database.read_user_id("Лея")
+            requests = SQLiteSupportRequestStorage()
+            request = SupportRequest(0, "Нужна помощь", owner_id)
+            request.set_answer("Ответ")
+            requests.save(request)
+            self.assertEqual(self.remove_profile(cookie, {"current_password": "wrong"})[0], 403)
+            saved = requests.get_support_request(request.id)
+            self.assertEqual((saved.text, saved.user_id, saved.get_answer()),
+                             ("Нужна помощь", owner_id, "Ответ"))
+            self.assertEqual(database.read_user_name(owner_id), "Лея")

@@ -10,6 +10,7 @@ from application.i_application_subscriber import IApplicationSubscriber
 from application.i_scenario import IScenario
 from application.login_scenario import LoginScenario
 from application.manage_wish_lists_scenario import ManageWishListsScenario
+from application.manage_support_requests_scenario import ManageSupportRequestsScenario
 from application.open_book_scenario import OpenBookScenario
 from application.register_scenario import RegisterScenario
 from application.remove_user_scenario import RemoveUserScenario
@@ -17,6 +18,7 @@ from application.search_books_scenario import SearchBooksScenario
 from book import IBookStorage, IReviewStorage
 from book.i_wish_list_storage import IWishListStorage
 from order import IOfferStorage
+from support.i_support_request_storage import ISupportRequestStorage
 
 
 class ScenarioFactory:
@@ -24,11 +26,13 @@ class ScenarioFactory:
         self, users: IUserStorage, load_password_hash: Callable[[str], str | None],
         books: IBookStorage, offers: IOfferStorage, subscriber: IApplicationSubscriber,
         reviews: IReviewStorage, wish_lists: IWishListStorage,
+        support_requests: ISupportRequestStorage,
     ):
         self._users = users
         self._books = books
         self._reviews = reviews
         self._wish_lists = wish_lists
+        self._support_requests = support_requests
         self._offers = offers
         self._subscriber = subscriber
         self._load_password_hash = load_password_hash
@@ -58,6 +62,10 @@ class ScenarioFactory:
             case "wish_lists":
                 return ManageWishListsScenario(
                     self._users, self._wish_lists, self._books, parameters, self._subscriber,
+                )
+            case "support_requests":
+                return ManageSupportRequestsScenario(
+                    self._users, self._support_requests, parameters, self._subscriber,
                 )
             case _:
                 raise ValueError("Unknown command")

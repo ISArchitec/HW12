@@ -1,13 +1,14 @@
 import unittest
 from unittest.mock import Mock
 
-from account import IUserStorage
+from account import IUserStorage, User
 from application import IApplicationSubscriber, RegisterScenario, ScenarioFactory
 from application.add_review_scenario import AddReviewScenario
 from application.change_name_scenario import ChangeNameScenario
 from application.change_password_scenario import ChangePasswordScenario
 from application.delete_review_scenario import DeleteReviewScenario
 from application.login_scenario import LoginScenario
+from application.manage_support_requests_scenario import ManageSupportRequestsScenario
 from application.manage_wish_lists_scenario import ManageWishListsScenario
 from application.open_book_scenario import OpenBookScenario
 from application.own_reviews_scenario import OwnReviewsScenario
@@ -15,6 +16,7 @@ from application.search_books_scenario import SearchBooksScenario
 from book import IBookStorage, IReviewStorage
 from book.i_wish_list_storage import IWishListStorage
 from order import IOfferStorage
+from support.i_support_request_storage import ISupportRequestStorage
 
 
 class ScenarioFactoryTest(unittest.TestCase):
@@ -23,9 +25,12 @@ class ScenarioFactoryTest(unittest.TestCase):
         self.load_password_hash = Mock()
         self.books = Mock(spec=IBookStorage)
         self.wish_lists = Mock(spec=IWishListStorage)
+        self.support_requests = Mock(spec=ISupportRequestStorage)
+        self.subscriber = Mock(spec=IApplicationSubscriber)
         self.factory = ScenarioFactory(
             self.users, self.load_password_hash, self.books, Mock(spec=IOfferStorage),
-            Mock(spec=IApplicationSubscriber), Mock(spec=IReviewStorage), self.wish_lists,
+            self.subscriber, Mock(spec=IReviewStorage), self.wish_lists,
+            support_requests=self.support_requests,
         )
 
     def test_add_review_creates_scenario_without_loading_user(self):
@@ -80,4 +85,31 @@ class ScenarioFactoryTest(unittest.TestCase):
         for parameters in (["42", "unknown"], ["42", "add", "Позже"], ["0", "list"], []):
             with self.subTest(parameters=parameters), self.assertRaises(ValueError):
                 self.factory.create("wish_lists", parameters)
+        self.users.get_user_by_id.assert_not_called()
+
+    def test_support_request_actions_create_scenarios_without_loading_user(self):
+        for parameters in (["42", "list"], ["42", "create", "Нужна помощь"]):
+            with self.subTest(parameters=parameters):
+                self.assertIsInstance(self.factory.create("support_requests", parameters), ManageSupportRequestsScenario)
+        self.users.get_user_by_id.assert_not_called()
+
+    def test_support_request_list_uses_injected_subscriber(self):
+        self.users.get_user_by_id.return_value = User("Лея", 42, "hash")
+        self.factory.create("support_requests", ["42", "list"]).run()
+        self.subscriber.on_support_requests_found.assert_called_once_with(())
+        self.support_requests.get_support_requests.assert_not_called()
+
+    def test_support_request_create_uses_injected_storage(self):
+        self.users.get_user_by_id.return_value = User("Лея", 42, "hash")
+        self.factory.create("support_requests", ["42", "create", "Нужна помощь"]).run()
+        self.support_requests.save.assert_called_once_with(self.users.get_user_by_id.return_value.get_support_requests()[0])
+
+    def test_invalid_support_request_commands_fail_before_loading_user(self):
+        for parameters in (
+            [], ["42", "unknown"], ["42", "create"], ["42", "create", " "],
+            ["42", "create", "Вопрос", "лишнее"], ["42", "list", "лишнее"],
+            ["0", "list"], ["-1", "list"], ["٤٢", "list"], [str(2**63), "list"],
+        ):
+            with self.subTest(parameters=parameters), self.assertRaises(ValueError):
+                self.factory.create("support_requests", parameters)
         self.users.get_user_by_id.assert_not_called()

@@ -7,6 +7,8 @@ from book import IReviewStorage, ModerationStatus, Review
 from book.i_wish_list_storage import IWishListStorage
 from book.wish_list import WishList
 from database import UserCredentials, UserRecord
+from support.i_support_request_storage import ISupportRequestStorage
+from support.support_request import SupportRequest
 
 
 class SQLiteUserStorageTest(unittest.TestCase):
@@ -14,14 +16,18 @@ class SQLiteUserStorageTest(unittest.TestCase):
         self.reviews = Mock(spec=IReviewStorage)
         self.wish_lists = Mock(spec=IWishListStorage)
         self.wish_lists.find.return_value = []
+        self.support_requests = Mock(spec=ISupportRequestStorage)
         history = patch("database.reviews.for_user", return_value=[])
         self.history = history.start()
         self.addCleanup(history.stop)
+        support_history = patch("database.support_requests.for_user", return_value=[])
+        self.support_history = support_history.start()
+        self.addCleanup(support_history.stop)
         atomic = patch("database.atomic")
         atomic.start()
         self.addCleanup(atomic.stop)
         with patch("database.initialize"), patch("database.reviews.initialize"):
-            self.storage = SQLiteUserStorage(self.reviews, self.wish_lists)
+            self.storage = SQLiteUserStorage(self.reviews, self.wish_lists, self.support_requests)
 
     @patch("database.insert_user")
     def test_create_maps_credentials_and_returns_domain_user(self, insert):
@@ -74,6 +80,33 @@ class SQLiteUserStorageTest(unittest.TestCase):
     @patch("database.read_account_by_id", return_value=None)
     def test_get_user_by_id_returns_none_for_unknown_id(self, read):
         self.assertIsNone(self.storage.get_user_by_id(42))
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_user_lookup_queries_only_requested_user_support_ids(self, read):
+        self.support_history.return_value = [11, 12]
+        user = self.storage.get_user_by_id(42)
+        self.assertEqual([request.id for request in user.get_support_requests()], [11, 12])
+        self.support_history.assert_called_once_with(42)
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_user_lookup_keeps_support_references_lazy(self, read):
+        self.support_history.return_value = [11]
+        user = self.storage.get_user_by_id(42)
+        self.assertEqual([request.id for request in user.get_support_requests()], [11])
+        self.support_requests.get_support_request.assert_not_called()
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_support_reference_loads_selected_request_only_once(self, read):
+        self.support_history.return_value = [11, 12]
+        self.support_requests.get_support_request.return_value = SupportRequest(12, "Вопрос", 42, "Ответ")
+        request = self.storage.get_user_by_id(42).get_support_requests()[1]
+        self.assertEqual((request.text, request.get_answer(), request.text), ("Вопрос", "Ответ", "Вопрос"))
+        self.support_requests.get_support_request.assert_called_once_with(12)
+
+    @patch("database.read_account_by_id", return_value=None)
+    def test_missing_account_does_not_query_support_history(self, read):
+        self.assertIsNone(self.storage.get_user_by_id(42))
+        self.support_history.assert_not_called()
 
     @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
     def test_user_lookup_fetches_only_review_ids(self, read):

@@ -130,3 +130,5 @@ def remove_user(user_id: int, password_hash: str | None) -> None:
             db.execute("DELETE FROM wish_lists WHERE user_id = ?", (user_id,))
         if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reviews'").fetchone():
             db.execute("UPDATE reviews SET user_id = NULL WHERE user_id = ?", (user_id,))
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'support_requests'").fetchone():
+            db.execute("UPDATE support_requests SET user_id = NULL WHERE user_id = ?", (user_id,))

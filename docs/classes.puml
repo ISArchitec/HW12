@@ -36,6 +36,7 @@ package Application {
     +onBookOpened(item: Offer | BookDescription)
     +onOwnReviewsFound(reviews: IEnumerable<Review>)
     +onWishListsFound(wishLists: IEnumerable<WishList>)
+    +onSupportRequestsFound(requests: IEnumerable<SupportRequest>)
   }
   ScenarioFactory ..> IApplicationSubscriber
   ScenarioFactory ..> IScenario
