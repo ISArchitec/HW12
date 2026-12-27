@@ -9,17 +9,30 @@ class SQLiteReviewStorage(IReviewStorage):
     def __init__(self):
         reviews.initialize()
 
-    def _review(self, record: ReviewRecord) -> Review:
+    @staticmethod
+    def _review(record: ReviewRecord) -> Review:
         return Review(
-            record.id, record.text, record.rating, record.user_id, ModerationStatus.ACCEPTED,
-            storage=self if record.text is None else None,
+            record.id, record.text, record.rating, record.user_id, ModerationStatus(record.moderation_status),
+            book_description_id=record.book_description_id,
         )
 
     def get_review(self, id: int) -> Review:
         return self._review(reviews.get_review(id))
 
-    def _for_books(self, ids: list[int], *, include_text: bool) -> dict[int, list[Review]]:
+    def save(self, review: Review) -> None:
+        if review.id != 0 or review.get_moderation_status() is not ModerationStatus.NEW:
+            raise ValueError("Expected a new review")
+        if review._book_description_id is None or review.user_id is None:
+            raise ValueError("A review requires a book and an author")
+        if review.text is None or not review.text.strip() or review.rating is None:
+            raise ValueError("A review requires text and a rating")
+        record = ReviewRecord(
+            review.id, review._book_description_id, review.text, review.rating, review.user_id, ModerationStatus.NEW.value
+        )
+        review._id = reviews.save(record)
+
+    def _for_books(self, ids: list[int]) -> dict[int, list[Review]]:
         grouped = {}
-        for record in reviews.for_books(ids, include_text=include_text):
+        for record in reviews.for_books(ids):
             grouped.setdefault(record.book_description_id, []).append(self._review(record))
         return grouped

@@ -18,13 +18,14 @@ from web_service.health_response import HealthResponse
 from web_service.image_response import ImageResponse
 from web_service.profile_change_request import ProfileChangeRequest
 from web_service.registration_response import RegistrationResponse
+from web_service.review_request import ReviewRequest
 from web_service.session_response import SessionResponse
 
 
 ui_port = int(os.getenv("UI_PORT", "8080"))
 ui_origins = {f"http://{host}:{ui_port}" for host in ("127.0.0.1", "localhost")}
 max_body = 16 * 1024
-book_paths = ("/books/search", "/books/details")
+book_paths = ("/books/search", "/books/details", "/books/reviews")
 profile_commands = {
     "/profile/remove": ("remove_user", None),
     "/profile/name": ("change_name", "new_name"),
@@ -150,9 +151,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._respond(400, ErrorResponse("Некорректный запрос."))
 
         try:
-            with self._transaction(write=self.path not in book_paths) as commit:
+            with self._transaction(write=self.path not in ("/books/search", "/books/details")) as commit:
                 if self.path in book_paths:
-                    code, response, cookie = self._read_books(body)
+                    code, response, cookie = self._handle_books(body)
                 elif self.path in profile_commands:
                     code, response, cookie = self._change_profile(body, commit)
                 else:
@@ -173,10 +174,21 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
         self._respond(code, response, cookie=cookie)
 
-    def _read_books(self, body: bytes):
+    def _handle_books(self, body: bytes):
         user_id = session_user_id(self.headers.get("Cookie", ""))
         if user_id is None or self._load_user_name(user_id) is None:
             return 401, ErrorResponse("Нет активного сеанса."), None
+        if self.path == "/books/reviews":
+            try:
+                request = ReviewRequest.from_json(body)
+                scenario = self._factory.create("add_review", [str(user_id), str(request.id), request.text, str(request.rating)])
+            except ValueError:
+                return 400, ErrorResponse("Проверьте текст отзыва и оценку."), None
+            try:
+                scenario.run()
+            except KeyError:
+                return 404, ErrorResponse("Издание не найдено."), None
+            return 201, RegistrationResponse("Отзыв отправлен на проверку."), None
         if self.path == "/books/details":
             try:
                 details = BookDetailsRequest.from_json(body)

@@ -4,12 +4,16 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from account.sqlite_user_storage import SQLiteUserStorage
+from book import IReviewStorage, ModerationStatus
 from book.sqlite_book_storage import SQLiteBookStorage
 from book.sqlite_review_storage import SQLiteReviewStorage
-from database import books
+from database import books, reviews as review_records
 from database.book_record import BookRecord
+from web_service.application_subscriber import ApplicationSubscriber
+from web_service.bootstrap import scenario_factory_builder
 
 
 class ReviewStorageTest(unittest.TestCase):
@@ -37,17 +41,14 @@ class ReviewStorageTest(unittest.TestCase):
             self.assertIsNone(storage.get_book_description(3).cover_file_name)
             self.assertIsNone(storage.get_book_description(4).cover_file_name)
 
-    def test_search_details_and_single_lookup_exclude_unpublished_or_incomplete_reviews(self):
+    def test_public_book_views_exclude_unpublished_reviews_but_storage_keeps_their_status(self):
         storage = SQLiteBookStorage()
         with closing(sqlite3.connect(self.path)) as db, db:
             db.executemany(
                 "INSERT INTO reviews(id, book_description_id, text, rating, moderation_status) VALUES (?, 2, ?, ?, ?)",
                 [
                     (11, "Полный текст", 5, "Accepted"), (12, "Скрытый", 1, "New"),
-                    (13, "Отклонён", 1, "Declined"), (14, " \t", 1, "Accepted"),
-                    (15, None, 1, "Accepted"), (16, "Нет оценки", None, "Accepted"),
-                    (17, "Ошибка", 6, "Accepted"), (18, "Дробная", 2.5, "Accepted"),
-                    (19, "\u2003", 1, "Accepted"),
+                    (13, "Отклонён", 1, "Declined"),
                 ],
             )
         book, = storage.find("Каренина")
@@ -56,6 +57,81 @@ class ReviewStorageTest(unittest.TestCase):
         reopened = SQLiteBookStorage().get_book_description(2)
         self.assertEqual([(r.id, r.text) for r in reopened.get_reviews()], [(11, "Полный текст")])
         reviews = SQLiteReviewStorage()
-        for review_id in range(12, 20):
-            with self.subTest(review_id=review_id), self.assertRaises(KeyError):
-                reviews.get_review(review_id)
+        self.assertEqual(reviews.get_review(12).get_moderation_status(), ModerationStatus.NEW)
+        self.assertEqual(reviews.get_review(13).get_moderation_status(), ModerationStatus.DECLINED)
+
+    def test_incomplete_accepted_review_raises_on_each_read_path(self):
+        storage = SQLiteBookStorage()
+        reviews = SQLiteReviewStorage()
+        for text, rating in ((" \t", 1), ("\u2003", 1), (None, 1), ("Текст", None), ("Текст", 6), ("Текст", 2.5)):
+            with self.subTest(text=text, rating=rating):
+                with closing(sqlite3.connect(self.path)) as db, db:
+                    db.execute(
+                        "INSERT OR REPLACE INTO reviews(id, book_description_id, text, rating, moderation_status) "
+                        "VALUES (11, 2, ?, ?, 'Accepted')", (text, rating),
+                    )
+                with self.assertRaises(ValueError):
+                    list(storage.find("Каренина"))
+                with self.assertRaises(ValueError):
+                    storage.get_book_description(2)
+                with self.assertRaises(ValueError):
+                    reviews.get_review(11)
+
+    def test_user_history_survives_reload_and_is_not_inherited_by_reused_account_name(self):
+        reviews = SQLiteReviewStorage()
+        users = SQLiteUserStorage(reviews)
+        book = SQLiteBookStorage(reviews).get_book_description(2)
+        author = users.create_user("Лея", "hash")
+        self.assertTrue(author.add_review("Текст", 1, book))
+        saved, = author.get_reviews()
+        self.assertEqual(saved.id, 0)
+        reviews.save(saved)
+        self.assertGreater(saved.id, 0)
+        reloaded = users.get_user("Лея", "hash")
+        review, = reloaded.get_reviews()
+        self.assertEqual((review.id, review.text, review.rating, review.get_moderation_status()),
+                         (saved.id, "Текст", 1, ModerationStatus.NEW))
+        reloaded.remove()
+        replacement = users.create_user("Лея", "hash")
+        self.assertEqual(tuple(replacement.get_reviews()), ())
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute("SELECT text, user_id FROM reviews WHERE id = ?", (saved.id,)).fetchone()
+        self.assertEqual(row, ("Текст", None))
+
+    def test_scenario_preserves_review_authorship_when_user_is_reloaded_by_id(self):
+        factory = scenario_factory_builder()(ApplicationSubscriber())
+        factory.create("register", ["Хан", "first"]).run()
+        factory.create("register", ["Лея", "second"]).run()
+        with closing(sqlite3.connect(self.path)) as db:
+            user_id, stored_hash = db.execute(
+                "SELECT id, password_hash FROM users WHERE name = ?", ("Лея",)
+            ).fetchone()
+        factory.create("add_review", [str(user_id), "2", "Текст", "5"]).run()
+        users = SQLiteUserStorage(SQLiteReviewStorage())
+        author = users.get_user_by_id(user_id)
+        self.assertEqual((author.id, author.name, author.password_hash), (user_id, "Лея", stored_hash))
+        review, = author.get_reviews()
+        self.assertGreater(review.id, 0)
+        self.assertEqual((review.user_id, review.text, review.rating), (user_id, "Текст", 5))
+        self.assertEqual(review.get_moderation_status(), ModerationStatus.NEW)
+
+    def test_user_history_preserves_integer_and_null_ratings_but_rejects_real(self):
+        review_records.initialize()
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.executemany(
+                "INSERT INTO reviews(id, book_description_id, user_id, rating) VALUES (?, 2, ?, ?)",
+                [(11, 42, 4), (12, 42, None), (13, 43, 2.5)],
+            )
+        history = review_records.for_user(42)
+        self.assertEqual(history, [11, 12])
+        self.assertEqual([review_records.get_review(i).rating for i in history], [4, None])
+        with self.assertRaises(ValueError):
+            review_records.get_review(13)
+
+    def test_user_storage_initializes_empty_history_on_fresh_database_with_mock_review_storage(self):
+        reviews = Mock(spec=IReviewStorage)
+        users = SQLiteUserStorage(reviews)
+        created = users.create_user("Лея", "hash")
+        reloaded = users.get_user_by_id(created.id)
+        self.assertEqual((reloaded.id, reloaded.name, reloaded.get_reviews()), (created.id, "Лея", ()))
+        reviews.get_review.assert_not_called()

@@ -60,6 +60,7 @@ const bookTitle = document.querySelector("#book-title");
 
 let bookRequest;
 let openedBook;
+let reviewDraftBookId;
 let login = false;
 let online = true;
 let sessionCheck;
@@ -217,6 +218,11 @@ function ratingText(rating) {
 }
 
 function showBook(book) {
+  if (reviewDraftBookId !== book.id) {
+    document.querySelector("#review-form").reset();
+    document.querySelector("#review-feedback").textContent = "";
+    reviewDraftBookId = book.id;
+  }
   showCover(bookDetails.querySelector(".cover"), book);
   bookTitle.textContent = book.title || "Без названия";
   document.querySelector("#book-author").textContent = book.author || "Автор не указан";
@@ -242,6 +248,30 @@ function showBook(book) {
   bookDetails.hidden = false;
   bookTitle.focus({ preventScroll: true });
 }
+
+const reviewForm = document.querySelector("#review-form");
+reviewForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const reviewText = document.querySelector("#review-text-input");
+  const reviewRating = document.querySelector("#review-rating-input");
+  const feedback = document.querySelector("#review-feedback");
+  if (!reviewText.value.trim() || !reviewRating.value) {
+    feedback.textContent = "Напишите отзыв и выберите оценку.";
+    return;
+  }
+  const bookId = Number(reader.dataset.book);
+  const result = await post("/books/reviews", {
+    id: bookId, text: reviewText.value.trim(), rating: Number(reviewRating.value),
+  }, [reviewText, reviewRating, document.querySelector("#send-review")]);
+  if (reviewDraftBookId !== bookId) return;
+  if (result) reviewForm.reset();
+  if (Number(reader.dataset.book) !== bookId || bookDetails.hidden) return;
+  if (!result) {
+    feedback.textContent = message.textContent || "Не удалось отправить отзыв.";
+    return;
+  }
+  feedback.textContent = result.message;
+});
 
 function showReview(book, reviewId) {
   const review = book.reviews.find(item => item.id === reviewId);

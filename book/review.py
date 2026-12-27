@@ -6,10 +6,14 @@ class Review:
     def __init__(
         self, id: int, text: str | None = None, rating: int | None = None,
         user_id: int | None = None, moderation_status: ModerationStatus | None = None,
-        *, storage: "book.IReviewStorage | None" = None,
+        *, book_description_id: int | None = None, storage: "book.IReviewStorage | None" = None,
     ):
-        if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
-            raise ValueError("Rating must be an integer from 1 to 5")
+        if rating is not None and not 1 <= rating <= 5:
+            raise ValueError("Rating must be from 1 to 5")
+        if moderation_status is ModerationStatus.ACCEPTED:
+            if text is None or not text.strip() or rating is None:
+                raise ValueError("An accepted review requires text and a rating")
+        self._book_description_id = book_description_id
         self._id = id
         self._text = text
         self._rating = rating
@@ -21,6 +25,7 @@ class Review:
         if self._storage is None:
             return
         loaded = self._storage.get_review(self.id)
+        self._book_description_id = loaded._book_description_id
         self._text = loaded.text
         self._rating = loaded.rating
         self._user_id = loaded.user_id

@@ -55,8 +55,8 @@ class SQLiteOfferStorageTest(unittest.TestCase):
 
     @patch("database.offers.save")
     @patch("database.offers.get_offer")
-    def test_legacy_offer_without_price_is_inactive_without_rewriting_it(self, get, save):
+    def test_legacy_active_offer_without_price_raises_without_rewriting_it(self, get, save):
         get.return_value = OfferRecord(17, 7, None, True, 5)
-        offer = self.storage.get_offer(17)
-        self.assertIs(offer.is_actual, False)
+        with self.assertRaises(ValueError):
+            self.storage.get_offer(17)
         save.assert_not_called()

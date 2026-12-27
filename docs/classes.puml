@@ -124,6 +124,7 @@ package Account {
   interface IUserStorage {
     +createUser(name: String, passwordHash: String): User?
     +getUser(name: String, passwordHash: String): User?
+    +getUserById(id: Int): User?
     +save(user: User)
     +remove(user: User)
   }

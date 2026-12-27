@@ -98,6 +98,12 @@ def read_user_id(name: str) -> int | None:
     return row[0] if row else None
 
 
+def read_account_by_id(user_id: int) -> tuple[str, str] | None:
+    with _connection() as db:
+        row = db.execute("SELECT name, password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    return (row[0], row[1]) if row is not None else None
+
+
 def read_user_name(user_id: int) -> str | None:
     with _connection() as db:
         row = db.execute("SELECT name FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -109,3 +115,5 @@ def remove_user(user_id: int, password_hash: str | None) -> None:
         result = db.execute("DELETE FROM users WHERE id = ? AND password_hash = ?", (user_id, password_hash))
         if result.rowcount != 1:
             raise PermissionError("User not found")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reviews'").fetchone():
+            db.execute("UPDATE reviews SET user_id = NULL WHERE user_id = ?", (user_id,))

@@ -3,12 +3,13 @@ from unittest.mock import Mock
 
 from account import IUserStorage
 from application import IApplicationSubscriber, RegisterScenario, ScenarioFactory
+from application.add_review_scenario import AddReviewScenario
 from application.change_name_scenario import ChangeNameScenario
 from application.change_password_scenario import ChangePasswordScenario
 from application.login_scenario import LoginScenario
 from application.open_book_scenario import OpenBookScenario
 from application.search_books_scenario import SearchBooksScenario
-from book import IBookStorage
+from book import IBookStorage, IReviewStorage
 from order import IOfferStorage
 
 
@@ -18,8 +19,14 @@ class ScenarioFactoryTest(unittest.TestCase):
         self.load_password_hash = Mock()
         self.books = Mock(spec=IBookStorage)
         self.factory = ScenarioFactory(
-            self.users, self.load_password_hash, self.books, Mock(spec=IOfferStorage), Mock(spec=IApplicationSubscriber)
+            self.users, self.load_password_hash, self.books, Mock(spec=IOfferStorage),
+            Mock(spec=IApplicationSubscriber), Mock(spec=IReviewStorage),
         )
+
+    def test_add_review_creates_scenario_without_loading_user(self):
+        scenario = self.factory.create("add_review", ["17", "7", "Текст", "5"])
+        self.assertIsInstance(scenario, AddReviewScenario)
+        self.users.get_user_by_id.assert_not_called()
 
     def test_open_book_creates_scenario_without_loading_book(self):
         scenario = self.factory.create("open_book", ["1"])

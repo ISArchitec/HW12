@@ -6,5 +6,6 @@ class ReviewRecord:
     id: int
     book_description_id: int
     text: str | None
-    rating: int
+    rating: int | None
     user_id: int | None
+    moderation_status: str

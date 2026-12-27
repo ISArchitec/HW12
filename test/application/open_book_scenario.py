@@ -35,19 +35,19 @@ class OpenBookScenarioTest(unittest.TestCase):
         self.offers.get_offer.assert_not_called()
         self.subscriber.on_book_opened.assert_called_once_with(book)
 
-    def test_missing_offer_still_opens_book(self):
+    def test_missing_referenced_offer_raises_value_error(self):
         self.offers.get_offer.side_effect = KeyError
-        self.scenario.run()
-        self.offers.get_offer.assert_called_once_with(17)
-        self.subscriber.on_book_opened.assert_called_once_with(self.book)
+        with self.assertRaises(ValueError):
+            self.scenario.run()
+        self.subscriber.on_book_opened.assert_not_called()
 
-    def test_inactive_or_unrelated_offer_does_not_supply_price(self):
+    def test_inactive_or_unrelated_offer_prevents_opening_book(self):
         for book, active in ((self.book, False), (self.book, None), (BookDescription(8, 42), True), (None, True)):
             with self.subTest(book=book, active=active):
-                self.subscriber.reset_mock()
                 self.offers.get_offer.return_value = Offer(17, book, Decimal("19.90"), active)
-                self.scenario.run()
-                self.subscriber.on_book_opened.assert_called_once_with(self.book)
+                with self.assertRaises(ValueError):
+                    self.scenario.run()
+                self.subscriber.on_book_opened.assert_not_called()
 
     def test_run_loads_requested_book_and_returns_none(self):
         self.offers.get_offer.return_value = Offer(17, self.book, Decimal("19.90"), True)

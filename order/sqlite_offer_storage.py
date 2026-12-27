@@ -4,7 +4,7 @@ from book import BookDescription, IBookStorage
 from database import offers
 from database.offer_record import OfferRecord
 from order.i_offer_storage import IOfferStorage
-from order.offer import Offer, _valid_price
+from order.offer import Offer
 
 
 class SQLiteOfferStorage(IOfferStorage):
@@ -19,12 +19,9 @@ class SQLiteOfferStorage(IOfferStorage):
             book = BookDescription(record.book_description_id, storage=self._books)
         try:
             price = Decimal(record.price) if record.price is not None else None
-        except InvalidOperation:
-            price = None
-        is_actual = record.is_actual
-        if is_actual and not _valid_price(price):
-            is_actual = False
-        return Offer(record.id, book, price, is_actual, record.amount)
+        except InvalidOperation as error:
+            raise ValueError("Invalid offer price") from error
+        return Offer(record.id, book, price, record.is_actual, record.amount)
 
     def save(self, offer: Offer) -> None:
         offers.save(OfferRecord(

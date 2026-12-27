@@ -8,17 +8,17 @@ from database.book_record import BookRecord
 
 
 class SQLiteBookStorage(IBookStorage):
-    def __init__(self):
-        self._reviews = SQLiteReviewStorage()
+    def __init__(self, review_storage: SQLiteReviewStorage | None = None):
+        self._reviews = review_storage if review_storage is not None else SQLiteReviewStorage()
 
     def get_book_description(self, id: int) -> BookDescription:
         record = books.get_book_description(id)
-        reviews = self._reviews._for_books([id], include_text=True)
+        reviews = self._reviews._for_books([id])
         return BookDescription(**asdict(record), reviews=reviews.get(id, ()))
 
     def find(self, name: str) -> list[BookDescription]:
         records = books.find(name)
-        reviews = self._reviews._for_books([record.id for record in records], include_text=False)
+        reviews = self._reviews._for_books([record.id for record in records])
         return [BookDescription(**asdict(record), reviews=reviews.get(record.id, ())) for record in records]
 
     def save(self, book: BookDescription) -> None:

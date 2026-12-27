@@ -206,6 +206,10 @@ body.reading { display: block; }
 #reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 20px; }
 .review { padding: 8px 24px 24px; border-radius: 14px; background: #fffefa; border: 1px solid #d6d5c6; }
 .review a { display: inline-block; margin-top: 18px; font-weight: 600; color: inherit; text-underline-offset: 4px; }
+#review-form { max-width: 760px; margin: 40px auto 0; }
+#review-form textarea, #review-form select { width: 100%; margin: 8px 0 18px; font: inherit; }
+#review-form textarea { resize: vertical; }
+#review-feedback { min-height: 28px; }
 #review-details { margin: 48px auto; max-width: 760px; }
 #review-text { white-space: pre-wrap; font: clamp(20px, 2vw, 25px)/1.65 Georgia, serif; padding-top: 28px; }
 .feedback { min-height: 60px; font-size: 15px; }

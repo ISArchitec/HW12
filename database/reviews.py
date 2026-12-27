@@ -2,13 +2,14 @@ from database import _connection, books
 from database.review_record import ReviewRecord
 
 
-_published = """
-    moderation_status = 'Accepted' AND typeof(rating) = 'integer' AND rating BETWEEN 1 AND 5
-    AND typeof(text) = 'text' AND trim(text, char(
-        9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 133, 160, 5760, 8192, 8193, 8194, 8195,
-        8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288
-    )) <> ''
-"""
+_published = "moderation_status = 'Accepted'"
+_fields = "id, book_description_id, text, rating, user_id, moderation_status"
+
+
+def _review_record(row: tuple) -> ReviewRecord:
+    if row[-1] not in ("integer", "null"):
+        raise ValueError("Stored review rating must be an integer")
+    return ReviewRecord(*row[:-1])
 
 
 def initialize() -> None:
@@ -16,10 +17,9 @@ def initialize() -> None:
     with _connection() as db:
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
-        if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reviews'").fetchone():
-            return
+        existing = db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reviews'").fetchone()
         db.execute("""
-            CREATE TABLE reviews (
+            CREATE TABLE IF NOT EXISTS reviews (
                 id INTEGER PRIMARY KEY,
                 book_description_id INTEGER NOT NULL,
                 text TEXT,
@@ -29,7 +29,10 @@ def initialize() -> None:
                 decline_reason TEXT
             )
         """)
-        db.execute(f"CREATE INDEX published_reviews ON reviews(book_description_id, id, rating) WHERE {_published}")
+        db.execute("CREATE INDEX IF NOT EXISTS reviews_by_book ON reviews(book_description_id, moderation_status)")
+        db.execute("CREATE INDEX IF NOT EXISTS reviews_by_user ON reviews(user_id)")
+        if existing:
+            return
         db.executemany(
             """
             INSERT INTO reviews (text, rating, moderation_status, decline_reason, book_description_id)
@@ -59,27 +62,52 @@ def initialize() -> None:
 def get_review(id: int) -> ReviewRecord:
     with _connection() as db:
         row = db.execute(
-            f"SELECT id, book_description_id, text, rating, user_id FROM reviews WHERE id = ? AND {_published}",
+            f"SELECT {_fields}, typeof(rating) FROM reviews WHERE id = ?",
             (id,),
         ).fetchone()
     if row is None:
         raise KeyError(id)
-    return ReviewRecord(*row)
+    return _review_record(row)
 
 
-def for_books(ids: list[int], *, include_text: bool) -> list[ReviewRecord]:
+def for_books(ids: list[int]) -> list[ReviewRecord]:
     if not ids:
         return []
-    fields = "id, book_description_id, text, rating, user_id" if include_text else "id, book_description_id, NULL, rating, NULL"
     records = []
     with _connection() as db:
         for start in range(0, len(ids), 900):
             batch = ids[start:start + 900]
             placeholders = ",".join("?" for _ in batch)
             rows = db.execute(
-                f"SELECT {fields} FROM reviews WHERE book_description_id IN ({placeholders}) AND {_published} "
+                f"SELECT {_fields}, typeof(rating) FROM reviews WHERE book_description_id IN ({placeholders}) AND {_published} "
                 "ORDER BY book_description_id, id",
                 batch,
             )
-            records.extend(ReviewRecord(*row) for row in rows)
+            records.extend(_review_record(row) for row in rows)
     return records
+
+
+def for_user(user_id: int) -> list[int]:
+    with _connection() as db:
+        rows = db.execute("SELECT id FROM reviews WHERE user_id = ? ORDER BY id", (user_id,))
+        return [row[0] for row in rows]
+
+
+def save(record: ReviewRecord) -> int:
+    if record.moderation_status != "New":
+        raise ValueError("Expected a new review")
+    with _connection() as db:
+        row = db.execute(
+            """
+            INSERT INTO reviews (book_description_id, text, rating, user_id, moderation_status)
+            SELECT ?, ?, ?, ?, 'New'
+            WHERE EXISTS (SELECT 1 FROM book_descriptions WHERE id = ?)
+              AND EXISTS (SELECT 1 FROM users WHERE id = ?)
+            RETURNING id
+            """,
+            (record.book_description_id, record.text, record.rating, record.user_id,
+             record.book_description_id, record.user_id),
+        ).fetchone()
+        if row is None:
+            raise KeyError("Unknown book or author")
+        return row[0]

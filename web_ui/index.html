@@ -124,6 +124,22 @@
             </div>
             <h3>Отзывы читателей</h3>
             <div id="reviews"></div>
+            <form id="review-form" method="post">
+              <h3>Оставить отзыв</h3>
+              <label for="review-text-input">Текст отзыва</label>
+              <textarea id="review-text-input" rows="6" required></textarea>
+              <label for="review-rating-input">Оценка</label>
+              <select id="review-rating-input" required>
+                <option value="">Выберите оценку</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+              <button type="submit" id="send-review">Отправить отзыв</button>
+              <p id="review-feedback" role="status"></p>
+            </form>
           </article>
           <article id="review-details" hidden>
             <div class="edition">Отзыв о книге</div>

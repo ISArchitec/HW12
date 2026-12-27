@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from account import User
 from account.sqlite_user_storage import SQLiteUserStorage
+from book.sqlite_review_storage import SQLiteReviewStorage
 from test.integration.api_test_case import ApiTestCase, origin
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.bootstrap import scenario_factory_builder
@@ -121,7 +122,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage()
+            storage = SQLiteUserStorage(SQLiteReviewStorage())
             user = storage.create_user("Лея", "hash-1")
             self.assertEqual((user.id, user.name, user.password_hash), (1, "Лея", "hash-1"))
             self.assertIsNone(storage.create_user("Лея", "hash-2"))
@@ -133,7 +134,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage()
+            storage = SQLiteUserStorage(SQLiteReviewStorage())
             user = storage.create_user("Лея", "hash-1")
             older_copy = storage.get_user("Лея", "hash-1")
             user.name = "Рей"
@@ -148,7 +149,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage()
+            storage = SQLiteUserStorage(SQLiteReviewStorage())
             user = storage.create_user("Лея", "hash-1")
             storage.save(User(id=user.id, name="Рей", password_hash="hash-2"))
             self.assertEqual(storage.get_user("Рей", "hash-2").id, user.id)
@@ -158,7 +159,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage()
+            storage = SQLiteUserStorage(SQLiteReviewStorage())
             with self.assertRaises(PermissionError):
                 storage.save(User(id=42, name="Рей", password_hash="hash-2"))
             self.assertIsNone(storage.get_user("Рей", "hash-2"))
@@ -167,7 +168,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage()
+            storage = SQLiteUserStorage(SQLiteReviewStorage())
             user = storage.create_user("Лея", "hash-1")
             user.name = "Рей"
             user.password_hash = "hash-2"
@@ -181,7 +182,7 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")
         ):
-            storage = SQLiteUserStorage()
+            storage = SQLiteUserStorage(SQLiteReviewStorage())
             old_user = storage.create_user("Лея", "hash-1")
             old_user.remove()
             new_user = storage.create_user("Лея", "hash-2")

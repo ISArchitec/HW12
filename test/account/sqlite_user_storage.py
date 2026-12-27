@@ -1,15 +1,20 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from account import User
 from account.sqlite_user_storage import SQLiteUserStorage
+from book import IReviewStorage, ModerationStatus, Review
 from database import UserCredentials, UserRecord
 
 
 class SQLiteUserStorageTest(unittest.TestCase):
     def setUp(self):
-        with patch("database.initialize"):
-            self.storage = SQLiteUserStorage()
+        self.reviews = Mock(spec=IReviewStorage)
+        history = patch("database.reviews.for_user", return_value=[])
+        self.history = history.start()
+        self.addCleanup(history.stop)
+        with patch("database.initialize"), patch("database.reviews.initialize"):
+            self.storage = SQLiteUserStorage(self.reviews)
 
     @patch("database.insert_user")
     def test_create_maps_credentials_and_returns_domain_user(self, insert):
@@ -52,3 +57,29 @@ class SQLiteUserStorageTest(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.storage.save(user)
         save.assert_not_called()
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_get_user_by_id_returns_name_and_stored_password_hash(self, read):
+        user = self.storage.get_user_by_id(42)
+        read.assert_called_once_with(42)
+        self.assertEqual((user.id, user.name, user.password_hash), (42, "Лея", "encoded"))
+
+    @patch("database.read_account_by_id", return_value=None)
+    def test_get_user_by_id_returns_none_for_unknown_id(self, read):
+        self.assertIsNone(self.storage.get_user_by_id(42))
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_user_lookup_fetches_only_review_ids(self, read):
+        self.history.return_value = [11, 12]
+        user = self.storage.get_user_by_id(42)
+        self.assertEqual([review.id for review in user.get_reviews()], [11, 12])
+        self.reviews.get_review.assert_not_called()
+
+    @patch("database.read_account_by_id", return_value=("Лея", "encoded"))
+    def test_reading_one_review_loads_its_full_contents_only_once(self, read):
+        self.history.return_value = [11, 12]
+        self.reviews.get_review.return_value = Review(12, "Текст", 4, 42, ModerationStatus.NEW)
+        review = self.storage.get_user_by_id(42).get_reviews()[1]
+        self.assertEqual((review.text, review.rating, review.user_id, review.get_moderation_status()),
+                         ("Текст", 4, 42, ModerationStatus.NEW))
+        self.reviews.get_review.assert_called_once_with(12)

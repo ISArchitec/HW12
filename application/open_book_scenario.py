@@ -27,8 +27,8 @@ class OpenBookScenario(IScenario):
             return None
         try:
             offer = self._offers.get_offer(book.actual_offer_id)
-        except KeyError:
-            return None
+        except KeyError as error:
+            raise ValueError("Actual offer is missing") from error
         if not offer.is_actual or offer.book_description is None or offer.book_description.id != book.id:
-            return None
+            raise ValueError("Book references an invalid actual offer")
         return Offer(offer.id, book, offer.price, offer.is_actual, offer.get_amount())

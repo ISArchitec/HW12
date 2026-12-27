@@ -87,7 +87,7 @@ class ImageApiTest(ApiTestCase):
         self.stop_api(self.api)
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute("DROP TABLE images")
-            db.execute("UPDATE offers SET price = NULL WHERE book_description_id = 1")
+            db.execute("UPDATE offers SET price = NULL WHERE book_description_id = 3")
             db.execute("UPDATE book_descriptions SET author = 'Автор' WHERE id = 1")
             db.execute("UPDATE reviews SET text = 'Старый отзыв' WHERE id = 1")
         self.start_api()
@@ -96,12 +96,16 @@ class ImageApiTest(ApiTestCase):
             "POST", "/books/details", b'{"id":1}', Cookie=cookie, **{"Content-Type": "application/json"},
         )
         self.assertEqual(status, 200)
-        self.assertEqual((book["has_offer"], book["price"]), (False, None))
+        self.assertEqual((book["has_offer"], book["price"]), (True, "799.90"))
         self.assertEqual(book["author"], "Автор")
         self.assertIn("Старый отзыв", [review["text"] for review in book["reviews"]])
         self.assertEqual(self.request("GET", "/images/" + book["cover_file_name"], Cookie=cookie)[0], 200)
+        status, _, error = self.request(
+            "POST", "/books/details", b'{"id":3}', Cookie=cookie, **{"Content-Type": "application/json"},
+        )
+        self.assertEqual((status, error), (500, {"error": "Внутренняя ошибка сервера."}))
         with closing(sqlite3.connect(self.database)) as db:
-            row = db.execute("SELECT price, is_actual FROM offers WHERE book_description_id = 1").fetchone()
+            row = db.execute("SELECT price, is_actual FROM offers WHERE book_description_id = 3").fetchone()
         self.assertEqual(row, (None, 1))
 
 

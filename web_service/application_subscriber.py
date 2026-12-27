@@ -45,7 +45,8 @@ class ApplicationSubscriber(IApplicationSubscriber):
 
     def on_book_opened(self, item: Offer | BookDescription) -> None:
         price = None
-        if isinstance(item, Offer):
+        has_offer = isinstance(item, Offer)
+        if has_offer:
             book = item.book_description
             if book is None:
                 raise ValueError("An offer must reference a book to open its details")
@@ -58,9 +59,8 @@ class ApplicationSubscriber(IApplicationSubscriber):
             {"id": review.id, "text": review.text, "rating": review.rating}
             for review in book.get_reviews()
             if review.get_moderation_status() == ModerationStatus.ACCEPTED
-            and review.rating is not None and review.text and review.text.strip()
         )
         self._book_details_response = BookDetailsResponse(
             book.id, book.title, book.author, book.category, book.cover_file_name, price,
-            has_offer=(item is not None), reviews=reviews,
+            has_offer=has_offer, reviews=reviews,
         )

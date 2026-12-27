@@ -1,9 +1,8 @@
 import json
 import unittest
 from decimal import Decimal
-from unittest.mock import Mock
 
-from book import BookDescription, IReviewStorage, ModerationStatus, Review
+from book import BookDescription, ModerationStatus, Review
 from order import Offer
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service.book_details_response import BookDetailsResponse
@@ -40,25 +39,21 @@ class ApplicationSubscriberTest(unittest.TestCase):
                 expected = BookDetailsResponse(7, "Мир", "Автор", "Роман", "cover.png", text, True, ())
                 self.assertEqual(subscriber.book_details_response, expected)
 
-    def test_search_rounds_accepted_ratings_without_loading_text(self):
-        storage = Mock(spec=IReviewStorage)
+    def test_search_rounds_only_accepted_ratings(self):
         reviews = [
-            Review(i, rating=rating, moderation_status=ModerationStatus.ACCEPTED, storage=storage)
+            Review(i, "Текст", rating, moderation_status=ModerationStatus.ACCEPTED)
             for i, rating in enumerate((4, 5, 5), start=1)
         ]
         reviews.append(Review(4, "Скрытый", 1, None, ModerationStatus.NEW))
         subscriber = ApplicationSubscriber()
         subscriber.on_books_found([BookDescription(7, 42, reviews=reviews)])
         self.assertEqual(subscriber.book_search_response.books[0]["rating"], 4.7)
-        storage.get_review.assert_not_called()
 
     def test_details_show_only_complete_accepted_reviews_without_author_id(self):
         reviews = [
             Review(1, "Текст", 5, 42, ModerationStatus.ACCEPTED),
             Review(2, "Скрытый", 1, 42, ModerationStatus.NEW),
             Review(3, "Отклонён", 2, 42, ModerationStatus.DECLINED),
-            Review(4, "  ", 3, 42, ModerationStatus.ACCEPTED),
-            Review(5, "Без оценки", None, 42, ModerationStatus.ACCEPTED),
         ]
         subscriber = ApplicationSubscriber()
         subscriber.on_book_opened(BookDescription(7, 42, reviews=reviews))

@@ -50,3 +50,7 @@ class BookDescriptionTest(unittest.TestCase):
         book = BookDescription(7, storage=books)
         self.assertEqual((book.get_reviews(), book.get_reviews()), ((review,), (review,)))
         books.get_book_description.assert_called_once_with(7)
+
+    def test_description_without_storage_requires_seller_id(self):
+        with self.assertRaises(ValueError):
+            BookDescription(7)

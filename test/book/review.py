@@ -10,8 +10,8 @@ class ReviewTest(unittest.TestCase):
             with self.subTest(rating=rating):
                 self.assertEqual(Review(1, rating=rating).rating, rating)
 
-    def test_rejects_non_integer_and_out_of_range_ratings(self):
-        for rating in (0, 6, True, 2.5, "4"):
+    def test_rejects_out_of_range_ratings(self):
+        for rating in (0, 6):
             with self.subTest(rating=rating), self.assertRaises(ValueError):
                 Review(1, rating=rating)
 
@@ -30,3 +30,8 @@ class ReviewTest(unittest.TestCase):
             ("Текст", 4, None, ModerationStatus.ACCEPTED),
         )
         storage.get_review.assert_called_once_with(3)
+
+    def test_accepted_review_requires_text_and_rating(self):
+        for text, rating in ((None, 5), ("", 5), ("\u2003", 5), ("Отзыв", None)):
+            with self.subTest(text=text, rating=rating), self.assertRaises(ValueError):
+                Review(3, text, rating, moderation_status=ModerationStatus.ACCEPTED)

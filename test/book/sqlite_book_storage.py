@@ -51,17 +51,17 @@ class SQLiteBookStorageTest(unittest.TestCase):
         save.assert_called_once_with(self.record)
 
     @patch("database.books.find")
-    def test_find_batches_reviews_without_text_and_groups_them_by_book(self, find):
+    def test_find_batches_reviews_and_groups_them_by_book(self, find):
         find.return_value = [self.record, BookRecord(8, 42, "Other", None, None, None, None, None)]
-        self.for_books.return_value = [ReviewRecord(3, 8, None, 4, None)]
+        self.for_books.return_value = [ReviewRecord(3, 8, "Текст", 4, None, "Accepted")]
         first, second = self.storage.find("Title")
-        self.for_books.assert_called_once_with([7, 8], include_text=False)
+        self.for_books.assert_called_once_with([7, 8])
         self.assertEqual((first.get_reviews(), [r.rating for r in second.get_reviews()]), ((), [4]))
 
     @patch("database.books.get_book_description")
     def test_details_load_review_text_with_book(self, get):
         get.return_value = self.record
-        self.for_books.return_value = [ReviewRecord(3, 7, "Полный текст", 5, 9)]
+        self.for_books.return_value = [ReviewRecord(3, 7, "Полный текст", 5, 9, "Accepted")]
         review, = self.storage.get_book_description(7).get_reviews()
-        self.for_books.assert_called_once_with([7], include_text=True)
+        self.for_books.assert_called_once_with([7])
         self.assertEqual(review.text, "Полный текст")

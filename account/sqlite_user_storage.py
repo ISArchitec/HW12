@@ -1,19 +1,32 @@
 import database
 from account.i_user_storage import IUserStorage
 from account.user import User
+from book import IReviewStorage, Review
+from database import reviews
 
 
 class SQLiteUserStorage(IUserStorage):
-    def __init__(self):
+    def __init__(self, review_storage: IReviewStorage):
+        self._review_storage = review_storage
         database.initialize()
+        reviews.initialize()
+
+    def _make_user(self, id: int, name: str, password_hash: str) -> User:
+        review_ids = reviews.for_user(id)
+        history = (Review(review_id, storage=self._review_storage) for review_id in review_ids)
+        return User(name, id, password_hash, storage=self, reviews=history)
+
+    def get_user_by_id(self, id: int) -> User | None:
+        account = database.read_account_by_id(id)
+        return self._make_user(id, *account) if account is not None else None
 
     def create_user(self, name: str, password_hash: str) -> User | None:
         record = database.insert_user(database.UserCredentials(name, password_hash))
-        return User(name=record.name, id=record.id, password_hash=password_hash, storage=self) if record else None
+        return self._make_user(record.id, record.name, password_hash) if record else None
 
     def get_user(self, name: str, password_hash: str) -> User | None:
         record = database.find_user(database.UserCredentials(name, password_hash))
-        return User(name=record.name, id=record.id, password_hash=password_hash, storage=self) if record else None
+        return self._make_user(record.id, record.name, password_hash) if record else None
 
     def save(self, user: User) -> None:
         if user.password_hash is None:

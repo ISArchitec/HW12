@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
 from account import IUserStorage
+from application.add_review_scenario import AddReviewScenario
 from application.change_name_scenario import ChangeNameScenario
 from application.change_password_scenario import ChangePasswordScenario
 from application.i_application_subscriber import IApplicationSubscriber
@@ -10,7 +11,7 @@ from application.open_book_scenario import OpenBookScenario
 from application.register_scenario import RegisterScenario
 from application.remove_user_scenario import RemoveUserScenario
 from application.search_books_scenario import SearchBooksScenario
-from book import IBookStorage
+from book import IBookStorage, IReviewStorage
 from order import IOfferStorage
 
 
@@ -18,9 +19,11 @@ class ScenarioFactory:
     def __init__(
         self, users: IUserStorage, load_password_hash: Callable[[str], str | None],
         books: IBookStorage, offers: IOfferStorage, subscriber: IApplicationSubscriber,
+        reviews: IReviewStorage,
     ):
         self._users = users
         self._books = books
+        self._reviews = reviews
         self._offers = offers
         self._subscriber = subscriber
         self._load_password_hash = load_password_hash
@@ -41,5 +44,7 @@ class ScenarioFactory:
                 return SearchBooksScenario(self._books, parameters, self._subscriber)
             case "open_book":
                 return OpenBookScenario(self._books, self._offers, parameters, self._subscriber)
+            case "add_review":
+                return AddReviewScenario(self._books, self._users, self._reviews, parameters)
             case _:
                 raise ValueError("Unknown command")

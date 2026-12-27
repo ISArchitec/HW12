@@ -15,6 +15,8 @@ class BookDescription:
         fields = (seller_id, title, author, category, cover_file_name, catalog_id, actual_offer_id)
         if storage is not None and (self._reviews or any(value is not None for value in fields)):
             raise ValueError("A lazy book description requires only an ID and storage")
+        if storage is None and seller_id is None:
+            raise ValueError("A loaded book description requires a seller ID")
         self._id = id
         self._storage = storage
         self._seller_id = seller_id
