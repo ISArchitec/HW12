@@ -1,0 +1,7 @@
+from typing import Protocol
+
+from book.review import Review
+
+
+class IReviewStorage(Protocol):
+    def get_review(self, id: int) -> Review: ...

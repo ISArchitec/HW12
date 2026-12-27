@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#153e4c"/>
+  <rect x="17" y="16" width="266" height="418" fill="none" stroke="#e6b869"/>
+  <path d="M25 67H275M25 379H275" stroke="#e6b869" opacity=".7"/>
+  <g text-anchor="middle" fill="#fff3d4" font-family="Georgia,serif">
+    <text x="150" y="50" font-size="17" letter-spacing="1">Лев Толстой</text>
+    <text x="150" y="115" font-size="38" font-weight="bold">ВОЙНА<tspan x="150" dy="40">И МИР</tspan></text>
+    <text x="150" y="411" font-size="12" letter-spacing="4">КЛАССИКА</text>
+  </g>
+  <g fill="#e6b869">
+    <circle cx="150" cy="271" r="87" fill="none" stroke="#e6b869"/>
+    <path d="M150 177l10 76 60-50-50 60 76 8-76 9 50 59-60-49-10 75-10-75-60 49 50-59-76-9 76-8-50-60 60 50z"/>
+    <circle cx="150" cy="271" r="28" fill="#153e4c"/>
+    <path fill="#fff3d4" d="M150 249l6 15 16 1-13 10 5 16-14-10-14 10 5-16-13-10 16-1z"/>
+  </g>
+  <rect width="9" height="450" opacity=".22"/>
+</svg>

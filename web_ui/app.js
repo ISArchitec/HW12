@@ -4,9 +4,10 @@
  * @typedef {{current_password: string, new_password: string}} PasswordRequest
  * @typedef {{message: string}} RegistrationResponse
  * @typedef {{name: string}} SessionResponse
- * @typedef {{id: number, title: string|null, author: string|null, category: string|null}} Book
+ * @typedef {{id: number, title: string|null, author: string|null, category: string|null, cover_file_name: string|null, rating: number|null}} Book
  * @typedef {{books: Book[]}} SearchResponse
- * @typedef {Book & {cover_file_name: string|null, price: string|null}} BookDetails
+ * @typedef {{id: number, text: string, rating: number}} Review
+ * @typedef {Book & {price: string|null, has_offer: boolean, reviews: Review[]}} BookDetails
  * @typedef {{error: string}} ErrorResponse
  */
 
@@ -50,10 +51,15 @@ const results = document.querySelector("#book-results");
 const options = document.querySelector("#book-options");
 const bookOption = document.querySelector("#book-option");
 
-const openBook = document.querySelector("#open-book");
+const reader = document.querySelector("#reader");
+const reviewDetails = document.querySelector("#review-details");
+const backToBook = document.querySelector("#back-to-book");
+const backToResults = document.querySelector("#back-to-results");
 const bookDetails = document.querySelector("#book-details");
 const bookTitle = document.querySelector("#book-title");
 
+let bookRequest;
+let openedBook;
 let login = false;
 let online = true;
 let sessionCheck;
@@ -118,6 +124,7 @@ logout.addEventListener("click", async () => {
 cancel.addEventListener("click", () => editProfile(null));
 
 function toggleSearch(open) {
+  history.replaceState(null, "", location.pathname);
   setHeading(open ? "Найти книгу" : "Мой профиль");
   profileActions.hidden = open;
   searchForm.hidden = !open;
@@ -128,7 +135,7 @@ function toggleSearch(open) {
 
 function clearResults() {
   results.hidden = true;
-  openBook.disabled = true;
+  delete results.dataset.query;
   options.replaceChildren();
   message.textContent = "";
 }
@@ -152,48 +159,170 @@ searchForm.addEventListener("submit", async (event) => {
   }
   for (const book of result.books) {
     const option = bookOption.content.cloneNode(true);
-    option.querySelector("input").value = book.id;
+    option.querySelector("a").href = "#book/" + book.id;
+    showCover(option.querySelector(".cover"), book);
+    option.querySelector(".rating").textContent = ratingText(book.rating);
     option.querySelector("strong").textContent = book.title || "Без названия";
     option.querySelector("small").textContent = [book.author, book.category, "№ " + book.id]
       .filter(Boolean).join(" · ");
     options.append(option);
   }
+  results.dataset.query = name;
   results.hidden = false;
 });
 
-options.addEventListener("change", () => {
-  openBook.disabled = false;
-  message.textContent = "";
+const coverRequests = new Map();
+const coverObserver = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    coverObserver.unobserve(entry.target);
+    loadCover(entry.target, entry.target.dataset.file);
+  }
 });
 
-openBook.addEventListener("click", async () => {
-  const selected = options.querySelector("input:checked");
-  if (!selected || searchBooks.disabled) return;
-  const id = Number(selected.value);
-  if (!Number.isSafeInteger(id)) return showError("Браузер не может точно передать номер издания.");
-  const book = await post("/books/details", { id },
-    [query, searchBooks, backToProfile, results]);
-  if (!book) return;
+function loadCover(image, file) {
+  if (!coverRequests.has(file)) {
+    const request = fetch(new URL("/images/" + encodeURIComponent(file), api), { credentials: "include" })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => data && /^image\/(svg\+xml|png|jpeg|webp)$/.test(data.media_type)
+        ? "data:" + data.media_type + ";base64," + data.content_base64 : null)
+      .catch(() => null);
+    coverRequests.set(file, request);
+  }
+  coverRequests.get(file).then(source => {
+    if (source) image.src = source;
+    else {
+      coverRequests.delete(file);
+      image.remove();
+    }
+  });
+}
 
+function showCover(container, book) {
+  container.textContent = book.title || "Переплёт";
+  const file = book.cover_file_name;
+  if (!file || /[/\\]/.test(file) || file === "." || file === "..") return;
+  const image = new Image();
+  image.alt = "";
+  image.loading = "lazy";
+  image.onerror = () => image.remove();
+  container.append(image);
+  image.dataset.file = file;
+  if (coverObserver) coverObserver.observe(image);
+  else loadCover(image, file);
+}
+
+function ratingText(rating) {
+  return rating == null ? "Нет оценок" : "★ " + rating.toLocaleString("ru", { maximumFractionDigits: 1 }) + " из 5";
+}
+
+function showBook(book) {
+  showCover(bookDetails.querySelector(".cover"), book);
   bookTitle.textContent = book.title || "Без названия";
   document.querySelector("#book-author").textContent = book.author || "Автор не указан";
   document.querySelector("#book-category").textContent = book.category || "Категория не указана";
   document.querySelector("#book-id").textContent = book.id;
-  document.querySelector("#book-price").textContent = book.price === null
-    ? "Цена не указана"
-    : book.price.replace(".", ",") + " ₽";
-  setHeading("Карточка книги");
-  searchForm.hidden = true;
+  document.querySelector("#book-price").textContent = book.has_offer
+    ? book.price.replace(".", ",") + " ₽" : "Нет в продаже";
+
+  const reviews = document.querySelector("#reviews");
+  const average = book.reviews.length
+    ? book.reviews.reduce((sum, review) => sum + review.rating, 0) / book.reviews.length
+    : null;
+  document.querySelector("#book-rating").textContent = ratingText(book.rating ?? average);
+  reviews.textContent = book.reviews.length ? "" : "Пока нет отзывов.";
+  for (const review of book.reviews) {
+    const item = document.querySelector("#review-option").content.cloneNode(true);
+    item.querySelector(".rating").textContent = ratingText(review.rating);
+    item.querySelector("p").textContent = review.text.length > 200
+      ? review.text.slice(0, 200).trimEnd() + "…" : review.text;
+    item.querySelector("a").href = "#book/" + book.id + "/review/" + review.id;
+    reviews.append(item);
+  }
   bookDetails.hidden = false;
-  bookTitle.focus();
+  bookTitle.focus({ preventScroll: true });
+}
+
+function showReview(book, reviewId) {
+  const review = book.reviews.find(item => item.id === reviewId);
+  if (!review) return showError("Отзыв не найден.");
+  const title = document.querySelector("#review-title");
+  title.textContent = book.title || "Без названия";
+  document.querySelector("#review-rating").textContent = ratingText(review.rating);
+  document.querySelector("#review-text").textContent = review.text;
+  reviewDetails.hidden = false;
+  title.focus({ preventScroll: true });
+}
+
+async function renderRoute() {
+  bookRequest?.abort();
+  bookRequest = null;
+  const route = /^#book\/(\d+)(?:\/review\/(\d+))?$/.exec(location.hash);
+  const previousQuery = history.state?.query;
+  if (!route && reader.hidden && !previousQuery) return;
+  profile.hidden = false;
+  const previous = reader.dataset.book;
+  document.body.classList.toggle("reading", Boolean(route));
+  reader.hidden = !route;
+  bookDetails.hidden = reviewDetails.hidden = true;
+  searchForm.hidden = Boolean(route);
+  profileActions.hidden = true;
+  message.textContent = "";
+  if (!route) {
+    openedBook = null;
+    setHeading("Найти книгу");
+    if (previousQuery) query.value = previousQuery;
+    if (previousQuery && results.dataset.query !== previousQuery.trim()) {
+      searchForm.requestSubmit();
+    }
+    (options.querySelector('[href="#book/' + previous + '"]') || query).focus();
+    return;
+  }
+
+  editForm.hidden = true;
+  reader.dataset.book = route[1];
+  backToBook.hidden = !route[2];
+  backToResults.hidden = Boolean(route[2]);
+  setHeading(route[2] ? "Отзыв о книге" : "Карточка книги");
+  window.scrollTo(0, 0);
+  const id = Number(route[1]);
+  if (!Number.isSafeInteger(id) || (route[2] && !Number.isSafeInteger(Number(route[2])))) {
+    return showError("Браузер не может точно передать номер издания или отзыва.");
+  }
+  if (openedBook?.id !== id) {
+    bookRequest = new AbortController();
+    const book = await post("/books/details", { id }, [], bookRequest.signal);
+    if (!book) return;
+    openedBook = book;
+  }
+  if (route[2]) showReview(openedBook, Number(route[2]));
+  else showBook(openedBook);
+}
+
+profile.addEventListener("click", event => {
+  const link = event.target.closest('a[href^="#book/"]');
+  if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (reader.hidden) history.replaceState({ query: query.value }, "", location.href);
+  history.pushState({ from: location.hash }, "", link.hash);
+  renderRoute();
 });
 
-document.querySelector("#back-to-results").addEventListener("click", () => {
-  setHeading("Найти книгу");
-  bookDetails.hidden = true;
-  searchForm.hidden = false;
-  options.querySelector("input:checked").focus();
-});
+function goBack() {
+  const target = backToBook.hidden ? "" : "#book/" + reader.dataset.book;
+  if (history.state?.from === target) return history.back();
+  history.replaceState(null, "", location.pathname + target);
+  renderRoute();
+}
+
+backToResults.addEventListener("click", goBack);
+backToBook.addEventListener("click", goBack);
+if (onProfile) {
+  window.addEventListener("hashchange", renderRoute);
+  window.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !reader.hidden && !event.repeat) goBack();
+  });
+}
 
 function updateConnection(available) {
   if (online === available) return;
@@ -235,21 +364,23 @@ function showError(text, input) {
   input?.focus();
 }
 
-async function post(path, request, buttons) {
+async function post(path, request, buttons, signal) {
   for (const button of buttons) button.disabled = true;
   sessionCheck = null;
   message.textContent = "";
   if (online) connection.textContent = "";
+  const timeout = AbortSignal.timeout(10000);
   try {
     const response = await fetch(new URL(path, api), {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
-      signal: AbortSignal.timeout(10000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     /** @type {RegistrationResponse | SessionResponse | SearchResponse | BookDetails | ErrorResponse} */
     const result = await response.json();
+    if (signal?.aborted) return;
     updateConnection(true);
     if (response.status === 401 && onProfile) {
       location.replace("/?login=expired");
@@ -262,7 +393,7 @@ async function post(path, request, buttons) {
     message.classList.remove("error");
     return result;
   } catch {
-    updateConnection(false);
+    if (!signal?.aborted) updateConnection(false);
   } finally {
     for (const button of buttons) button.disabled = false;
   }
@@ -316,6 +447,7 @@ editForm.addEventListener("submit", async (event) => {
 
 if (onProfile) {
   setHeading("Мой профиль");
+  renderRoute();
 } else {
   form.hidden = false;
   const loginReason = new URLSearchParams(location.search).get("login");

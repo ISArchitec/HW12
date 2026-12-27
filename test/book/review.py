@@ -1,0 +1,32 @@
+import unittest
+from unittest.mock import Mock
+
+from book import IReviewStorage, ModerationStatus, Review
+
+
+class ReviewTest(unittest.TestCase):
+    def test_rating_is_optional_and_includes_both_limits(self):
+        for rating in (None, 1, 5):
+            with self.subTest(rating=rating):
+                self.assertEqual(Review(1, rating=rating).rating, rating)
+
+    def test_rejects_non_integer_and_out_of_range_ratings(self):
+        for rating in (0, 6, True, 2.5, "4"):
+            with self.subTest(rating=rating), self.assertRaises(ValueError):
+                Review(1, rating=rating)
+
+    def test_known_rating_does_not_load_text(self):
+        storage = Mock(spec=IReviewStorage)
+        review = Review(3, rating=4, storage=storage)
+        self.assertEqual((review.id, review.rating), (3, 4))
+        storage.get_review.assert_not_called()
+
+    def test_missing_fields_are_loaded_once_even_for_anonymous_review(self):
+        storage = Mock(spec=IReviewStorage)
+        storage.get_review.return_value = Review(3, "Текст", 4, None, ModerationStatus.ACCEPTED)
+        review = Review(3, storage=storage)
+        self.assertEqual(
+            (review.text, review.rating, review.user_id, review.get_moderation_status()),
+            ("Текст", 4, None, ModerationStatus.ACCEPTED),
+        )
+        storage.get_review.assert_called_once_with(3)

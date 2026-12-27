@@ -6,7 +6,8 @@ from web_service.book_search_response import BookSearchResponse
 
 class BookSearchResponseTest(unittest.TestCase):
     def test_serializes_books_with_nullable_fields(self):
-        book = {"id": 7, "title": "Война и мир", "author": None, "category": None}
+        book = {"id": 7, "title": "Война и мир", "author": None, "category": None,
+                "cover_file_name": None, "rating": None}
         body = BookSearchResponse((book,)).to_json()
         self.assertEqual(json.loads(body), {"books": [book]})
 

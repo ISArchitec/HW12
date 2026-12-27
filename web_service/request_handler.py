@@ -3,6 +3,7 @@ import os
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from http.server import BaseHTTPRequestHandler
+from urllib.parse import unquote
 
 from application import IApplicationSubscriber, ScenarioFactory
 from web_service.application_subscriber import ApplicationSubscriber
@@ -14,6 +15,7 @@ from web_service.book_search_response import BookSearchResponse
 from web_service.credentials_request import CredentialsRequest
 from web_service.error_response import ErrorResponse
 from web_service.health_response import HealthResponse
+from web_service.image_response import ImageResponse
 from web_service.profile_change_request import ProfileChangeRequest
 from web_service.registration_response import RegistrationResponse
 from web_service.session_response import SessionResponse
@@ -38,10 +40,12 @@ class RequestHandler(BaseHTTPRequestHandler):
         load_user_id: Callable[[str], int | None],
         load_user_name: Callable[[int], str | None],
         transaction: Callable[..., AbstractContextManager[Callable[[], None]]],
+        load_image: Callable[[str], tuple[str, bytes]],
     ):
         self._load_user_id = load_user_id
         self._load_user_name = load_user_name
         self._transaction = transaction
+        self._load_image = load_image
         self._subscriber = ApplicationSubscriber()
         self._factory = factory_builder(self._subscriber)
         super().__init__(*args)
@@ -61,7 +65,7 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _respond(
         self,
         code: int,
-        payload: BookDetailsResponse | BookSearchResponse | RegistrationResponse | SessionResponse | ErrorResponse | HealthResponse | None = None,
+        payload: BookDetailsResponse | BookSearchResponse | ImageResponse | RegistrationResponse | SessionResponse | ErrorResponse | HealthResponse | None = None,
         *,
         cookie: str | None = None,
     ):
@@ -92,6 +96,21 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._respond(204)
 
     def do_GET(self):
+        if self.path.startswith("/images/"):
+            name = unquote(self.path[len("/images/"):])
+            if not name or name in (".", "..") or "/" in name or "\\" in name:
+                return self._respond(404, ErrorResponse("Изображение не найдено."))
+            try:
+                with self._transaction(write=False):
+                    user_id = session_user_id(self.headers.get("Cookie", ""))
+                    if user_id is None or self._load_user_name(user_id) is None:
+                        return self._respond(401, ErrorResponse("Нет активного сеанса."))
+                    media_type, content = self._load_image(name)
+            except KeyError:
+                return self._respond(404, ErrorResponse("Изображение не найдено."))
+            except OSError:
+                return self._respond(503, ErrorResponse("Хранилище недоступно. Попробуйте позже."))
+            return self._respond(200, ImageResponse(media_type, content))
         if self.path == "/session":
             cookie = self.headers.get("Cookie", "")
             try:

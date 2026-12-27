@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from book import BookDescription, IBookStorage
+from book import BookDescription, IBookStorage, Review
 
 
 class BookDescriptionTest(unittest.TestCase):
@@ -42,3 +42,11 @@ class BookDescriptionTest(unittest.TestCase):
         books = Mock(spec=IBookStorage)
         with self.assertRaises(ValueError):
             BookDescription(7, title="Мир", storage=books)
+
+    def test_get_reviews_loads_description_once_and_returns_tuple(self):
+        books = Mock(spec=IBookStorage)
+        review = Review(9, "Мир", 4)
+        books.get_book_description.return_value = BookDescription(7, 42, reviews=[review])
+        book = BookDescription(7, storage=books)
+        self.assertEqual((book.get_reviews(), book.get_reviews()), ((review,), (review,)))
+        books.get_book_description.assert_called_once_with(7)

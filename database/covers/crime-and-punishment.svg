@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#302d38"/>
+  <rect x="17" y="16" width="266" height="418" fill="none" stroke="#e35b3e"/>
+  <path d="M25 67H275M25 379H275" stroke="#e35b3e" opacity=".7"/>
+  <g text-anchor="middle" fill="#fff3d4" font-family="Georgia,serif">
+    <text x="150" y="50" font-size="17" letter-spacing="1">Фёдор Достоевский</text>
+    <text x="150" y="115" font-size="24" font-weight="bold">ПРЕСТУПЛЕНИЕ<tspan x="150" dy="40">И НАКАЗАНИЕ</tspan></text>
+    <text x="150" y="411" font-size="12" letter-spacing="4">КЛАССИКА</text>
+  </g>
+  <g fill="#e35b3e">
+    <path d="M36 356L202 175v181z"/>
+    <path fill="#302d38" d="M66 356v-22h24v-22h24v-22h24v-22h24v-22h24v-22h24v132z"/>
+    <path d="M221 210l16 81h-32z"/><circle cx="221" cy="311" r="10"/>
+  </g>
+  <rect width="9" height="450" opacity=".22"/>
+</svg>

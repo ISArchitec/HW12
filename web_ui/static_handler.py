@@ -20,11 +20,15 @@ class StaticHandler(BaseHTTPRequestHandler):
         if path not in assets:
             return self.send_error(404)
         filename, media_type = assets[path]
-        body = (root / filename).read_bytes()
+        try:
+            body = (root / filename).read_bytes()
+        except FileNotFoundError:
+            return self.send_error(404)
         if filename == "index.html":
             body = body.replace(b"http://127.0.0.1:8000", f"http://127.0.0.1:{api_port}".encode())
         self.send_response(200)
-        self.send_header("Content-Type", f"{media_type}; charset=utf-8")
+        self.send_header("Content-Type", media_type + "; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

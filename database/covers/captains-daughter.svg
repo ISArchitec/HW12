@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#205e54"/>
+  <rect x="17" y="16" width="266" height="418" fill="none" stroke="#f2be75"/>
+  <path d="M25 67H275M25 379H275" stroke="#f2be75" opacity=".7"/>
+  <g text-anchor="middle" fill="#fff3d4" font-family="Georgia,serif">
+    <text x="150" y="50" font-size="17" letter-spacing="1">Александр Пушкин</text>
+    <text x="150" y="115" font-size="26" font-weight="bold">КАПИТАНСКАЯ<tspan x="150" dy="40">ДОЧКА</tspan></text>
+    <text x="150" y="411" font-size="12" letter-spacing="4">КЛАССИКА</text>
+  </g>
+  <g fill="#f2be75">
+    <path d="M150 182l25 56 60 25-60 25-25 64-25-64-60-25 60-25z"/>
+    <path fill="#fff3d4" d="M93 204l57 42 57-42-40 59 40 59-57-42-57 42 40-59z"/>
+    <circle cx="150" cy="263" r="23" fill="#205e54"/>
+    <circle cx="150" cy="263" r="87" fill="none" stroke="#f2be75" stroke-dasharray="2 6"/>
+  </g>
+  <rect width="9" height="450" opacity=".22"/>
+</svg>

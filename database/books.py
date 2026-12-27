@@ -7,11 +7,26 @@ from database.book_record import BookRecord
 _columns = "id, seller_id, title, author, category, cover_file_name, catalog_id, actual_offer_id"
 
 
+_sample_books = [
+    ("Война и мир", "Лев Толстой", "Роман", "war-and-peace.svg"),
+    ("Анна Каренина", "Лев Толстой", "Роман", "anna-karenina.svg"),
+    ("Преступление и наказание", "Фёдор Достоевский", "Роман", "crime-and-punishment.svg"),
+    ("Капитанская дочка", "Александр Пушкин", "Повесть", "captains-daughter.svg"),
+    ("Ревизор", "Николай Гоголь", "Комедия", "inspector-general.svg"),
+    ("Вишнёвый сад", "Антон Чехов", "Пьеса", "cherry-orchard.svg"),
+]
+
+
 def initialize() -> None:
     with _connection() as db:
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'book_descriptions'").fetchone():
+            db.executemany(
+                """UPDATE book_descriptions SET cover_file_name = ?
+                   WHERE id = ? AND seller_id = 0 AND title = ? AND cover_file_name IS NULL""",
+                [(cover, i, title) for i, (title, _, _, cover) in enumerate(_sample_books, 1)],
+            )
             return
         db.execute("""
             CREATE TABLE book_descriptions (
@@ -26,15 +41,8 @@ def initialize() -> None:
             )
         """)
         db.executemany(
-            "INSERT INTO book_descriptions (seller_id, title, author, category) VALUES (0, ?, ?, ?)",
-            [
-                ("Война и мир", "Лев Толстой", "Роман"),
-                ("Анна Каренина", "Лев Толстой", "Роман"),
-                ("Преступление и наказание", "Фёдор Достоевский", "Роман"),
-                ("Капитанская дочка", "Александр Пушкин", "Повесть"),
-                ("Ревизор", "Николай Гоголь", "Комедия"),
-                ("Вишнёвый сад", "Антон Чехов", "Пьеса"),
-            ],
+            "INSERT INTO book_descriptions (seller_id, title, author, category, cover_file_name) VALUES (0, ?, ?, ?, ?)",
+            _sample_books,
         )
 
 

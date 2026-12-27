@@ -2,19 +2,24 @@ from dataclasses import asdict
 
 from book.book_description import BookDescription
 from book.i_book_storage import IBookStorage
-from database import books
+from book.sqlite_review_storage import SQLiteReviewStorage
+from database import books, images
 from database.book_record import BookRecord
 
 
 class SQLiteBookStorage(IBookStorage):
     def __init__(self):
-        books.initialize()
+        self._reviews = SQLiteReviewStorage()
 
     def get_book_description(self, id: int) -> BookDescription:
-        return BookDescription(**asdict(books.get_book_description(id)))
+        record = books.get_book_description(id)
+        reviews = self._reviews._for_books([id], include_text=True)
+        return BookDescription(**asdict(record), reviews=reviews.get(id, ()))
 
     def find(self, name: str) -> list[BookDescription]:
-        return [BookDescription(**asdict(record)) for record in books.find(name)]
+        records = books.find(name)
+        reviews = self._reviews._for_books([record.id for record in records], include_text=False)
+        return [BookDescription(**asdict(record), reviews=reviews.get(record.id, ())) for record in records]
 
     def save(self, book: BookDescription) -> None:
         books.save(BookRecord(
@@ -22,3 +27,7 @@ class SQLiteBookStorage(IBookStorage):
             category=book.category, cover_file_name=book.cover_file_name,
             catalog_id=book.catalog_id, actual_offer_id=book.actual_offer_id,
         ))
+
+
+_initialize_images = images.initialize
+_load_image = images.get_image

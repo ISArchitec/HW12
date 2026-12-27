@@ -94,28 +94,51 @@
           <input type="search" id="book-query" name="name" placeholder="Слово или часть слова" required>
           <button type="submit" id="search-books">Найти</button>
           <button type="button" id="back-to-profile">Вернуться в профиль</button>
-          <fieldset id="book-results" hidden>
-            <legend>Выберите издание</legend>
+          <section id="book-results" hidden>
+            <h2>Выберите издание</h2>
             <div id="book-options"></div>
-            <button type="button" id="open-book" disabled>Открыть карточку</button>
-          </fieldset>
+          </section>
         </form>
         <template id="book-option">
-          <label>
-            <input type="radio" name="book_id">
-            <span><strong></strong><small></small></span>
-          </label>
+          <a class="book-card">
+            <span class="cover" aria-hidden="true"></span>
+            <span><strong></strong><small></small><span class="rating"></span></span>
+          </a>
         </template>
-        <article id="book-details" hidden>
-          <div class="book-cover">
-            <div id="book-author"></div>
-            <h2 id="book-title" tabindex="-1"></h2>
-            <small>Переплёт</small>
-          </div>
-          <p><span id="book-category"></span> · Издание № <span id="book-id"></span></p>
-          <p id="book-price"></p>
-          <button type="button" id="back-to-results">К результатам поиска</button>
-        </article>
+        <section id="reader" hidden>
+          <nav>
+            <button type="button" id="back-to-results">← К результатам поиска</button>
+            <button type="button" id="back-to-book" hidden>← К книге</button>
+            <strong>Переплёт</strong>
+          </nav>
+          <article id="book-details" hidden>
+            <div class="book-intro">
+              <div class="cover" aria-hidden="true"></div>
+              <div>
+                <div class="edition"><span id="book-category"></span> · Издание № <span id="book-id"></span></div>
+                <h2 id="book-title" tabindex="-1"></h2>
+                <div id="book-author"></div>
+                <div id="book-rating" class="rating"></div>
+                <p id="book-price"></p>
+              </div>
+            </div>
+            <h3>Отзывы читателей</h3>
+            <div id="reviews"></div>
+          </article>
+          <article id="review-details" hidden>
+            <div class="edition">Отзыв о книге</div>
+            <h2 id="review-title" tabindex="-1"></h2>
+            <div id="review-rating" class="rating"></div>
+            <p id="review-text"></p>
+          </article>
+        </section>
+        <template id="review-option">
+          <article class="review">
+            <div class="rating"></div>
+            <p></p>
+            <a>Читать отзыв</a>
+          </article>
+        </template>
         <form id="edit-profile" method="post" hidden>
           <fieldset id="rename" disabled hidden>
             <label for="new-name">Новое имя пользователя</label>

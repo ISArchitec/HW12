@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#904324"/>
+  <rect x="17" y="16" width="266" height="418" fill="none" stroke="#ffcb75"/>
+  <path d="M25 67H275M25 379H275" stroke="#ffcb75" opacity=".7"/>
+  <g text-anchor="middle" fill="#fff3d4" font-family="Georgia,serif">
+    <text x="150" y="50" font-size="17" letter-spacing="1">Николай Гоголь</text>
+    <text x="150" y="115" font-size="36" font-weight="bold">РЕВИЗОР<tspan x="150" dy="40"></tspan></text>
+    <text x="150" y="411" font-size="12" letter-spacing="4">КЛАССИКА</text>
+  </g>
+  <g fill="#ffcb75">
+    <path d="M42 163q108 50 216 0-5 150-108 190Q47 313 42 163z"/>
+    <path fill="#492635" d="M71 215q48 0 59 34-48 5-59-34M229 215q-48 0-59 34 48 5 59-34M99 270q51 43 102 0-51 88-102 0"/>
+  </g>
+  <rect width="9" height="450" opacity=".22"/>
+</svg>

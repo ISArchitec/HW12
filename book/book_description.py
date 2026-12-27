@@ -1,4 +1,7 @@
+from collections.abc import Iterable
+
 import book
+from book.review import Review
 
 
 class BookDescription:
@@ -6,8 +9,12 @@ class BookDescription:
         self, id: int, seller_id: int | None = None, title: str | None = None,
         author: str | None = None, category: str | None = None, cover_file_name: str | None = None,
         catalog_id: int | None = None, actual_offer_id: int | None = None,
-        *, storage: "book.IBookStorage | None" = None,
+        *, reviews: Iterable[Review] = (), storage: "book.IBookStorage | None" = None,
     ):
+        self._reviews = list(reviews)
+        fields = (seller_id, title, author, category, cover_file_name, catalog_id, actual_offer_id)
+        if storage is not None and (self._reviews or any(value is not None for value in fields)):
+            raise ValueError("A lazy book description requires only an ID and storage")
         self._id = id
         self._storage = storage
         self._seller_id = seller_id
@@ -29,6 +36,7 @@ class BookDescription:
         self._cover_file_name = loaded.cover_file_name
         self._catalog_id = loaded.catalog_id
         self._actual_offer_id = loaded.actual_offer_id
+        self._reviews = list(loaded.get_reviews())
         self._storage = None
 
     @property
@@ -69,3 +77,7 @@ class BookDescription:
     def actual_offer_id(self) -> int | None:
         self._load()
         return self._actual_offer_id
+
+    def get_reviews(self) -> Iterable[Review]:
+        self._load()
+        return tuple(self._reviews)

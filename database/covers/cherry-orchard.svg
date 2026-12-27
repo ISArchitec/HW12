@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#433951"/>
+  <rect x="17" y="16" width="266" height="418" fill="none" stroke="#ed99a6"/>
+  <path d="M25 67H275M25 379H275" stroke="#ed99a6" opacity=".7"/>
+  <g text-anchor="middle" fill="#fff3d4" font-family="Georgia,serif">
+    <text x="150" y="50" font-size="17" letter-spacing="1">Антон Чехов</text>
+    <text x="150" y="115" font-size="30" font-weight="bold">ВИШНЁВЫЙ<tspan x="150" dy="40">САД</tspan></text>
+    <text x="150" y="411" font-size="12" letter-spacing="4">КЛАССИКА</text>
+  </g>
+  <g fill="#ed99a6">
+    <path d="M102 354q65-32 58-154m0 0q1 48 45 87m-45-87q-25 31-76 26" fill="none" stroke="#f8d7a4" stroke-width="5"/>
+    <circle cx="95" cy="316" r="38"/><circle cx="205" cy="298" r="36"/>
+    <path d="M159 203q36-44 93-15-39 49-93 15" fill="#a2c998"/>
+    <path d="M72 314q3-15 18-21m93 6q3-15 18-21" fill="none" stroke="#fff3d4" stroke-width="6"/>
+  </g>
+  <rect width="9" height="450" opacity=".22"/>
+</svg>

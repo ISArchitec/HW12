@@ -35,8 +35,10 @@ class BookSearchTest(ApiTestCase):
     def test_search_matches_title_author_and_category_fragments_ignoring_case(self):
         self.register("Лея", "old")
         cookie = self.sign_in()
-        war = {"id": 1, "title": "Война и мир", "author": "Лев Толстой", "category": "Роман"}
-        anna = {"id": 2, "title": "Анна Каренина", "author": "Лев Толстой", "category": "Роман"}
+        war = {"id": 1, "title": "Война и мир", "author": "Лев Толстой", "category": "Роман",
+               "cover_file_name": "war-and-peace.svg", "rating": 4.5}
+        anna = {"id": 2, "title": "Анна Каренина", "author": "Лев Толстой", "category": "Роман",
+                "cover_file_name": "anna-karenina.svg", "rating": None}
         for query, matches in (("  ЙнА И  ", [war]), ("оЛсТ", [war, anna]), ("несуществующая", [])):
             with self.subTest(query=query):
                 status, _, body = self.search(cookie, {"name": query})
@@ -55,7 +57,8 @@ class BookSearchTest(ApiTestCase):
             storage.save(BookDescription(8, 42, "StrasseXYZ"))
         self.start_api()
         cookie = self.sign_in()
-        expected = {"id": 7, "title": "Straße%_", "author": None, "category": None}
+        expected = {"id": 7, "title": "Straße%_", "author": None, "category": None,
+                    "cover_file_name": None, "rating": None}
         for query in ("STRASSE%", "_"):
             with self.subTest(query=query):
                 status, _, body = self.search(cookie, {"name": query})
