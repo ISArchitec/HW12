@@ -19,7 +19,7 @@ class SQLiteCartStorageTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        environment = patch.dict(os.environ, DB_PATH=str(Path(directory.name) / "sqlite_cart_storage.sqlite3"))
+        environment = patch.dict(os.environ, HW12_SEED_DEMO_DATA="1", DB_PATH=str(Path(directory.name) / "sqlite_cart_storage.sqlite3"))
         environment.start()
         self.addCleanup(environment.stop)
         self.offers = Mock(spec=IOfferStorage)

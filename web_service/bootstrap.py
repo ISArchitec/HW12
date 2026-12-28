@@ -1,3 +1,4 @@
+import os
 from functools import partial
 from pathlib import Path
 
@@ -20,7 +21,8 @@ def scenario_factory_builder() -> partial[ScenarioFactory]:
     offers = SQLiteOfferStorage(books)
     carts = SQLiteCartStorage(offers)
     users = SQLiteUserStorage(reviews, wish_lists, support_requests, carts)
-    _initialize_images(Path(__file__).parent.parent / "database" / "covers")
+    covers = Path(__file__).parent.parent / "database" / "covers" if "HW12_SEED_DEMO_DATA" in os.environ else None
+    _initialize_images(covers)
     return partial(
         ScenarioFactory, users, _load_password_hash, books, offers,
         reviews=reviews, wish_lists=wish_lists, support_requests=support_requests, carts=carts,

@@ -1,4 +1,5 @@
 from dataclasses import astuple
+from os import environ
 
 from database import _connection
 from database.offer_record import OfferRecord
@@ -8,10 +9,8 @@ def initialize() -> None:
     with _connection() as db:
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
-        if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'offers'").fetchone():
-            return
         db.execute("""
-            CREATE TABLE offers (
+            CREATE TABLE IF NOT EXISTS offers (
                 id INTEGER PRIMARY KEY,
                 book_description_id INTEGER,
                 price TEXT,
@@ -19,6 +18,8 @@ def initialize() -> None:
                 amount INTEGER NOT NULL
             )
         """)
+        if "HW12_SEED_DEMO_DATA" not in environ or db.execute("SELECT 1 FROM offers LIMIT 1").fetchone():
+            return
         reserved_ids = {
             row[0] for row in db.execute("SELECT actual_offer_id FROM book_descriptions WHERE actual_offer_id IS NOT NULL")
         }

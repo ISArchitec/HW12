@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
+export HW12_SEED_DEMO_DATA=1
 
 children=()
 cleanup() {

@@ -1,4 +1,5 @@
 from dataclasses import astuple
+from os import environ
 
 from database import _connection
 from database.book_record import BookRecord
@@ -22,11 +23,17 @@ def initialize() -> None:
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'book_descriptions'").fetchone():
-            db.executemany(
-                """UPDATE book_descriptions SET cover_file_name = ?
-                   WHERE id = ? AND seller_id = 0 AND title = ? AND cover_file_name IS NULL""",
-                [(cover, i, title) for i, (title, _, _, cover) in enumerate(_sample_books, 1)],
-            )
+            if "HW12_SEED_DEMO_DATA" in environ:
+                db.executemany(
+                    """UPDATE book_descriptions SET cover_file_name = ?
+                       WHERE id = ? AND seller_id = 0 AND title = ? AND cover_file_name IS NULL""",
+                    [(cover, i, title) for i, (title, _, _, cover) in enumerate(_sample_books, 1)],
+                )
+                if db.execute("SELECT 1 FROM book_descriptions LIMIT 1").fetchone() is None:
+                    db.executemany(
+                        "INSERT INTO book_descriptions (seller_id, title, author, category, cover_file_name) VALUES (0, ?, ?, ?, ?)",
+                        _sample_books,
+                    )
             return
         db.execute("""
             CREATE TABLE book_descriptions (
@@ -40,10 +47,11 @@ def initialize() -> None:
                 actual_offer_id INTEGER
             )
         """)
-        db.executemany(
-            "INSERT INTO book_descriptions (seller_id, title, author, category, cover_file_name) VALUES (0, ?, ?, ?, ?)",
-            _sample_books,
-        )
+        if "HW12_SEED_DEMO_DATA" in environ:
+            db.executemany(
+                "INSERT INTO book_descriptions (seller_id, title, author, category, cover_file_name) VALUES (0, ?, ?, ?, ?)",
+                _sample_books,
+            )
 
 
 def get_book_description(id: int) -> BookRecord:

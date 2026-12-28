@@ -9,7 +9,7 @@ _media_types = {
 }
 
 
-def initialize(directory: Path) -> None:
+def initialize(directory: Path | None) -> None:
     with _connection() as db:
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
@@ -20,6 +20,8 @@ def initialize(directory: Path) -> None:
                 content BLOB NOT NULL
             )
         """)
+        if directory is None:
+            return
         for path in directory.glob("*"):
             media_type = _media_types.get(path.suffix.lower())
             if not media_type or path.is_symlink() or not path.is_file():

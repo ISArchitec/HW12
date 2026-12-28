@@ -135,6 +135,11 @@ class RegistrationTest(ApiTestCase):
 
 
 class SQLiteUserStorageTest(unittest.TestCase):
+    def setUp(self):
+        environment = patch.dict(os.environ, HW12_SEED_DEMO_DATA="1")
+        environment.start()
+        self.addCleanup(environment.stop)
+
     def test_support_history_is_owned_ordered_and_persists_after_reopening_storage(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, DB_PATH=str(Path(directory) / "users.sqlite3")

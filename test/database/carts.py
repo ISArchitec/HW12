@@ -15,7 +15,7 @@ class CartsTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        environment = patch.dict(os.environ, DB_PATH=str(Path(directory.name) / "carts.sqlite3"))
+        environment = patch.dict(os.environ, HW12_SEED_DEMO_DATA="1", DB_PATH=str(Path(directory.name) / "carts.sqlite3"))
         environment.start()
         self.addCleanup(environment.stop)
         carts.initialize()

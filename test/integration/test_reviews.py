@@ -34,7 +34,7 @@ class ReviewStorageTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "books.sqlite3"
-        environment = patch.dict(os.environ, DB_PATH=str(self.path))
+        environment = patch.dict(os.environ, HW12_SEED_DEMO_DATA="1", DB_PATH=str(self.path))
         environment.start()
         self.addCleanup(environment.stop)
 

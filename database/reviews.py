@@ -1,3 +1,5 @@
+from os import environ
+
 from database import _connection, books
 from database.review_record import ReviewRecord
 
@@ -17,7 +19,6 @@ def initialize() -> None:
     with _connection() as db:
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
-        existing = db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'reviews'").fetchone()
         db.execute("""
             CREATE TABLE IF NOT EXISTS reviews (
                 id INTEGER PRIMARY KEY,
@@ -47,7 +48,9 @@ def initialize() -> None:
                 UPDATE review_sequence SET last_id = MAX(last_id, NEW.id);
             END
         """)
-        if existing:
+        if "HW12_SEED_DEMO_DATA" not in environ or db.execute(
+            "SELECT last_id FROM review_sequence WHERE singleton = 1"
+        ).fetchone()[0] != 0:
             return
         db.executemany(
             """

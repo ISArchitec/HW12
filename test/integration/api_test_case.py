@@ -17,6 +17,8 @@ origin = f"http://127.0.0.1:{ui_port}"
 
 
 class ApiTestCase(unittest.TestCase):
+    demo_seed_value = "1"
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -28,6 +30,9 @@ class ApiTestCase(unittest.TestCase):
             sock.bind(("127.0.0.1", 0))
             self.port = sock.getsockname()[1]
         env = dict(os.environ, DB_PATH=str(self.database), API_PORT=str(self.port), UI_PORT=ui_port)
+        env.pop("HW12_SEED_DEMO_DATA", None)
+        if self.demo_seed_value is not None:
+            env["HW12_SEED_DEMO_DATA"] = self.demo_seed_value
         self.api = subprocess.Popen(
             [sys.executable, "-m", "web_service"],
             cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
