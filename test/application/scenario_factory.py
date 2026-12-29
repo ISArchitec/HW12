@@ -17,7 +17,9 @@ from application.own_reviews_scenario import OwnReviewsScenario
 from application.search_books_scenario import SearchBooksScenario
 from book import BookDescription, IBookStorage, IReviewStorage
 from book.i_wish_list_storage import IWishListStorage
-from order import ICartStorage, IOfferStorage, Offer
+from order import ICartStorage, IOfferStorage, IOrderStorage, IDeliveryStorage, IReturnStorage, Offer
+from payment import IPaymentStorage
+from catalog import ICatalogStorage
 from support.i_support_request_storage import ISupportRequestStorage
 
 
@@ -30,11 +32,18 @@ class ScenarioFactoryTest(unittest.TestCase):
         self.support_requests = Mock(spec=ISupportRequestStorage)
         self.carts = Mock(spec=ICartStorage)
         self.offers = Mock(spec=IOfferStorage)
+        self.orders = Mock(spec=IOrderStorage)
+        self.deliveries = Mock(spec=IDeliveryStorage)
+        self.returns = Mock(spec=IReturnStorage)
+        self.payments = Mock(spec=IPaymentStorage)
+        self.catalogs = Mock(spec=ICatalogStorage)
         self.subscriber = Mock(spec=IApplicationSubscriber)
         self.factory = ScenarioFactory(
             self.users, self.load_password_hash, self.books, self.offers,
             self.subscriber, Mock(spec=IReviewStorage), self.wish_lists,
             support_requests=self.support_requests, carts=self.carts,
+            orders=self.orders, deliveries=self.deliveries, returns=self.returns,
+            payments=self.payments, catalogs=self.catalogs,
         )
 
     def test_add_to_cart_creates_scenario_without_loading_data(self):

@@ -64,3 +64,19 @@ class Review:
         if self._moderation_status is None:
             self._load()
         return self._moderation_status
+
+    def accept(self) -> None:
+        if self.get_moderation_status() is not ModerationStatus.NEW:
+            raise ValueError("Only a new review can be accepted")
+        self._moderation_status = ModerationStatus.ACCEPTED
+        if self._storage is not None:
+            self._storage.set_moderation_status(self, ModerationStatus.ACCEPTED)
+
+    def decline(self, reason: str) -> None:
+        if self.get_moderation_status() is not ModerationStatus.NEW:
+            raise ValueError("Only a new review can be declined")
+        if not reason or not reason.strip():
+            raise ValueError("A decline requires a reason")
+        self._moderation_status = ModerationStatus.DECLINED
+        if self._storage is not None:
+            self._storage.set_moderation_status(self, ModerationStatus.DECLINED)
