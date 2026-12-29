@@ -112,6 +112,23 @@ def for_user(user_id: int) -> list[int]:
         return [row[0] for row in rows]
 
 
+def set_moderation_status(review_id: int, status: str) -> None:
+    with _connection() as db:
+        result = db.execute(
+            "UPDATE reviews SET moderation_status = ? WHERE id = ?", (status, review_id),
+        )
+        if result.rowcount == 0:
+            raise KeyError(review_id)
+
+
+def pending_reviews() -> list[ReviewRecord]:
+    with _connection() as db:
+        rows = db.execute(
+            f"SELECT {_fields}, typeof(rating) FROM reviews WHERE moderation_status = 'New' ORDER BY id",
+        )
+        return [_review_record(row) for row in rows]
+
+
 def save(record: ReviewRecord) -> int:
     if record.moderation_status != "New":
         raise ValueError("Expected a new review")

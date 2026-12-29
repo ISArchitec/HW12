@@ -2,7 +2,9 @@ from collections.abc import Iterable
 from decimal import Decimal
 
 import order.i_cart_storage
+import order.i_order_storage
 from order.offer import Offer
+from order.order import Order
 from order.order_item import OrderItem
 
 
@@ -67,3 +69,20 @@ class Cart:
         if quantity > offer.get_amount():
             raise ValueError("Not enough books available")
         self._items.append(OrderItem(offer, quantity))
+
+    def remove_offer(self, offer_id: int) -> None:
+        self._load()
+        for index, item in enumerate(self._items):
+            if item.offer.id == offer_id:
+                del self._items[index]
+                self._storage.save(self)
+                return
+        raise KeyError(offer_id)
+
+    def create_order(self, orders: "order.i_order_storage.IOrderStorage") -> Order:
+        self._load()
+        if not self._items:
+            raise ValueError("Cart is empty")
+        order = Order(0, self._user_id, self._items, storage=orders)
+        orders.save(order)
+        return order

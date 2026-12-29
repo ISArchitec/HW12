@@ -9,6 +9,8 @@ from urllib.parse import parse_qsl, unquote
 from application import IApplicationSubscriber, ScenarioFactory
 from web_service.application_subscriber import ApplicationSubscriber
 from web_service._sessions import end_session, end_sessions, session_user_id, start_session
+from web_service.add_book_request import AddBookRequest
+from web_service.add_seller_catalog_request import AddSellerCatalogRequest
 from web_service.book_details_request import BookDetailsRequest
 from web_service.book_details_response import BookDetailsResponse
 from web_service.book_search_request import BookSearchRequest
@@ -18,11 +20,16 @@ from web_service.credentials_request import CredentialsRequest
 from web_service.error_response import ErrorResponse
 from web_service.health_response import HealthResponse
 from web_service.image_response import ImageResponse
+from web_service.moderate_review_request import ModerateReviewRequest
 from web_service.own_reviews_response import OwnReviewsResponse
+from web_service.pay_order_request import PayOrderRequest
 from web_service.profile_change_request import ProfileChangeRequest
+from web_service.publish_review_request import PublishReviewRequest
 from web_service.registration_response import RegistrationResponse
+from web_service.return_books_request import ReturnBooksRequest
 from web_service.review_request import ReviewRequest
 from web_service.session_response import SessionResponse
+from web_service.support_answer_request import SupportAnswerRequest
 from web_service.support_request_request import SupportRequestRequest
 from web_service.support_requests_response import SupportRequestsResponse
 from web_service.wish_list_request import WishListRequest
@@ -110,9 +117,55 @@ scenario_routes = {
         "command": "support_requests",
         "parameters": ("session.user_id", "literal.list"),
     },
+    ("POST", "/orders/create"): {
+        "command": "create_order",
+        "parameters": ("session.user_id",),
+    },
+    ("POST", "/catalogs/create"): {
+        "command": "add_seller_catalog", "request": AddSellerCatalogRequest,
+        "parameters": ("session.user_id", "request.name"),
+    },
+    ("POST", "/reviews/professional"): {
+        "command": "publish_professional_review", "request": PublishReviewRequest,
+        "parameters": ("session.user_id", "request.book_id", "request.text"),
+    },
     ("DELETE", "/profile/reviews/"): {
         "command": "delete_review",
         "parameters": ("session.user_id", "path.review_id"),
+    },
+}
+scenario_path_routes = {
+    ("POST", r"^/profile/cart/items/([0-9]+)$"): {
+        "command": "remove_from_cart",
+        "parameters": ("session.user_id", "path.offer_id"),
+    },
+    ("POST", r"^/orders/([0-9]+)/cancel$"): {
+        "command": "cancel_order",
+        "parameters": ("session.user_id", "path.order_id"),
+    },
+    ("POST", r"^/orders/([0-9]+)/pay$"): {
+        "command": "pay_order", "request": PayOrderRequest,
+        "parameters": ("session.user_id", "path.order_id", "request.method"),
+    },
+    ("POST", r"^/orders/([0-9]+)/return$"): {
+        "command": "return_books", "request": ReturnBooksRequest,
+        "parameters": ("session.user_id", "path.order_id", "request.inventory_numbers"),
+    },
+    ("POST", r"^/catalogs/([0-9]+)/books$"): {
+        "command": "add_book_to_catalog", "request": AddBookRequest,
+        "parameters": ("session.user_id", "path.catalog_id", "request.book_id"),
+    },
+    ("POST", r"^/reviews/moderate$"): {
+        "command": "moderate_review", "request": ModerateReviewRequest,
+        "parameters": ("session.user_id", "request.review_id", "request.action", "request.reason"),
+    },
+    ("POST", r"^/support-requests/([0-9]+)/answer$"): {
+        "command": "handle_support_request", "request": SupportAnswerRequest,
+        "parameters": ("session.user_id", "path.request_id", "request.answer"),
+    },
+    ("POST", r"^/orders/([0-9]+)/check$"): {
+        "command": "check_order",
+        "parameters": ("session.user_id", "path.order_id"),
     },
 }
 parse_errors = {
@@ -122,6 +175,17 @@ parse_errors = {
     "wish_lists": "Проверьте название списка и номер книги.",
     "support_requests": "Введите текст обращения.",
     "add_to_cart": "Проверьте номер книги и количество.",
+    "remove_from_cart": "Проверьте номер книги и предложение.",
+    "create_order": "Укажите номер пользователя.",
+    "cancel_order": "Укажите номер заказа и предложение.",
+    "pay_order": "Проверьте номер заказа и способ оплаты.",
+    "return_books": "Проверьте номер заказа и инвентарные номера.",
+    "add_seller_catalog": "Проверьте название каталога.",
+    "add_book_to_catalog": "Проверьте номер каталога и издание.",
+    "publish_professional_review": "Проверьте номер издания и текст рецензии.",
+    "moderate_review": "Проверьте номер отзыва и действие модерации.",
+    "handle_support_request": "Проверьте номер обращения и ответ.",
+    "check_order": "Укажите номер заказа.",
     "remove_user": "Проверьте заполнение полей.",
     "change_name": "Проверьте заполнение полей.",
     "change_password": "Проверьте заполнение полей.",
@@ -143,6 +207,17 @@ scenario_results = {
     ("GET", "wish_lists"): {"status": 200, "response": "wish_lists_response"},
     ("GET", "support_requests"): {"status": 200, "response": "support_requests_response"},
     ("DELETE", "delete_review"): {"status": 200, "response": "message"},
+    ("POST", "create_order"): {"status": 200, "response": "message"},
+    ("POST", "remove_from_cart"): {"status": 200, "response": "message"},
+    ("POST", "cancel_order"): {"status": 200, "response": "message"},
+    ("POST", "pay_order"): {"status": 200, "response": "message"},
+    ("POST", "return_books"): {"status": 200, "response": "message"},
+    ("POST", "add_seller_catalog"): {"status": 200, "response": "message"},
+    ("POST", "add_book_to_catalog"): {"status": 200, "response": "message"},
+    ("POST", "publish_professional_review"): {"status": 200, "response": "message"},
+    ("POST", "moderate_review"): {"status": 200, "response": "message"},
+    ("POST", "handle_support_request"): {"status": 200, "response": "message"},
+    ("POST", "check_order"): {"status": 200, "response": "message"},
 }
 scenario_errors = {
     ("add_review", KeyError, None): (404, "Издание не найдено."),
@@ -169,6 +244,14 @@ scenario_errors = {
     ("add_to_cart", ValueError, "Book has no actual offer"): (409, "Книга или указанное количество недоступны."),
     ("add_to_cart", ValueError, "Not enough books available"): (409, "Книга или указанное количество недоступны."),
     ("register", ValueError, "Name already taken"): (409, "Это имя уже занято."),
+    ("remove_from_cart", KeyError, None): (404, "Предложение не найдено в корзине."),
+    ("cancel_order", KeyError, None): (404, "Заказ не найден."),
+    ("pay_order", KeyError, None): (404, "Заказ не найден."),
+    ("return_books", KeyError, None): (404, "Заказ не найден."),
+    ("add_book_to_catalog", KeyError, None): (404, "Каталог не найден."),
+    ("moderate_review", KeyError, None): (404, "Отзыв не найден."),
+    ("handle_support_request", KeyError, None): (404, "Обращение не найдено."),
+    ("check_order", KeyError, None): (404, "Заказ не найден."),
 }
 
 
@@ -231,7 +314,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_OPTIONS(self):
-        if self.path not in {path for _, path in scenario_routes} | {"/logout", "/session", "/health"} and not self.path.startswith("/profile/reviews/"):
+        allowed = {path for _, path in scenario_routes} | {"/logout", "/session", "/health"}
+        if self.path not in allowed and not self.path.startswith("/profile/reviews/") \
+                and not any(re.fullmatch(pattern, self.path) for (_, pattern) in scenario_path_routes):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         self._respond(204)
 
@@ -269,7 +354,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._respond(404, ErrorResponse("Адрес не найден."))
         if separator and "query_parser" not in scenario_routes["GET", path]:
             return self._respond(400, ErrorResponse("Некорректный запрос."))
-        self._dispatch_scenario("GET", path, query=query if separator else None)
+        self._dispatch_scenario(scenario_routes["GET", path], "GET", query=query if separator else None)
 
     def do_DELETE(self):
         if not self.path.startswith("/profile/reviews/"):
@@ -280,11 +365,51 @@ class RequestHandler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin not in ui_origins:
             return self._respond(403, ErrorResponse("Недопустимый источник запроса."))
-        self._dispatch_scenario("DELETE", "/profile/reviews/", review_id=match[1])
+        self._dispatch_scenario(
+            scenario_routes["DELETE", "/profile/reviews/"], "DELETE",
+            path_params={"path.review_id": match[1]},
+        )
 
     def do_POST(self):
-        if ("POST", self.path) not in scenario_routes and self.path != "/logout":
-            return self._respond(404, ErrorResponse("Адрес не найден."))
+        if ("POST", self.path) in scenario_routes:
+            route = scenario_routes["POST", self.path]
+            path_params = None
+        elif self.path == "/logout":
+            origin = self.headers.get("Origin")
+            if origin and origin not in ui_origins:
+                return self._respond(403, ErrorResponse("Недопустимый источник запроса."))
+            if self.headers.get_content_type() != "application/json":
+                return self._respond(415, ErrorResponse("Ожидается JSON."))
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if size > max_body:
+                    return self._respond(413, ErrorResponse("Слишком большой запрос."))
+                if size <= 0:
+                    raise ValueError
+                body = self.rfile.read(size)
+                if json.loads(body.decode("utf-8")) != {}:
+                    raise ValueError
+            except (ValueError, RecursionError):
+                return self._respond(400, ErrorResponse("Некорректный запрос."))
+            except UnicodeError:
+                return self._respond(400, ErrorResponse("Некорректная строка."))
+            cookie = end_session(self.headers.get("Cookie", ""))
+            return self._respond(200, RegistrationResponse("Вы вышли из системы."), cookie=cookie)
+        else:
+            matched = None
+            for (method, pattern), candidate in scenario_path_routes.items():
+                match = re.fullmatch(pattern, self.path)
+                if match is not None:
+                    matched = (candidate, {f"path.group{i + 1}": value for i, value in enumerate(match.groups())})
+                    break
+            if matched is None:
+                return self._respond(404, ErrorResponse("Адрес не найден."))
+            route, path_params = matched
+            if path_params:
+                path_params["path.offer_id"] = path_params.get("path.group1")
+                path_params["path.order_id"] = path_params.get("path.group1")
+                path_params["path.catalog_id"] = path_params.get("path.group1")
+                path_params["path.request_id"] = path_params.get("path.group1")
         origin = self.headers.get("Origin")
         if origin and origin not in ui_origins:
             return self._respond(403, ErrorResponse("Недопустимый источник запроса."))
@@ -297,16 +422,11 @@ class RequestHandler(BaseHTTPRequestHandler):
             if size <= 0:
                 raise ValueError
             body = self.rfile.read(size)
-            if self.path == "/logout":
-                if json.loads(body.decode("utf-8")) != {}:
-                    raise ValueError
-                cookie = end_session(self.headers.get("Cookie", ""))
-                return self._respond(200, RegistrationResponse("Вы вышли из системы."), cookie=cookie)
         except (ValueError, RecursionError):
             return self._respond(400, ErrorResponse("Некорректный запрос."))
         except UnicodeError:
             return self._respond(400, ErrorResponse("Некорректная строка."))
-        self._dispatch_scenario("POST", self.path, body=body)
+        self._dispatch_scenario(route, "POST", body=body, path_params=path_params)
 
     def _start_login_session(self, name: str, previous: str, commit: Callable[[], None]) -> str:
         user_id = self._load_user_id(name)
@@ -315,10 +435,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         return start_session(user_id, previous, commit)
 
     def _dispatch_scenario(
-        self, method: str, path: str, *, body: bytes | None = None,
-        query: str | None = None, review_id: str | None = None,
+        self, route: dict, method: str, *, body: bytes | None = None,
+        query: str | None = None, path_params: dict[str, str] | None = None,
     ):
-        route = scenario_routes[method, path]
         command = route["command"]
         book_id = None
         if "query_parser" in route:
@@ -345,7 +464,11 @@ class RequestHandler(BaseHTTPRequestHandler):
                     values = {
                         "session.user_id": user_id,
                         "session.name": name,
-                        "path.review_id": review_id,
+                        "path.review_id": path_params.get("path.review_id") if path_params else None,
+                        "path.offer_id": path_params.get("path.offer_id") if path_params else None,
+                        "path.order_id": path_params.get("path.order_id") if path_params else None,
+                        "path.catalog_id": path_params.get("path.catalog_id") if path_params else None,
+                        "path.request_id": path_params.get("path.request_id") if path_params else None,
                         "query.book_id": book_id,
                         "literal.list": "list",
                         "literal.create": "create",
